@@ -37,48 +37,95 @@ const redirect = (to: string, headers: HeadersInit = {}) => new Response(null, {
 function html(title: string, body: string, status = 200, headers: HeadersInit = {}): Response {
   const doc = `<!doctype html><html lang="pl"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="BIEGapka">
-<meta name="theme-color" content="#f6f5f1" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#15171a" media="(prefers-color-scheme: dark)">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9B%B0%EF%B8%8F%3C/text%3E%3C/svg%3E">
-<title>${esc(title)}</title><style>${CSS}</style></head><body><main>${body}</main></body></html>`;
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="BIEGapka">
+<meta name="theme-color" content="#2F5D46">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' fill='%232F5D46'/%3E%3Cpath d='M8 82 L36 36 L52 58 L70 22 L92 82 Z' fill='%23F4F0E6'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&family=IBM+Plex+Mono:wght@500&family=Inter:wght@400;500;600&display=swap">
+<title>${esc(title)}</title><style>${CSS}</style></head><body><div class="app">${body}</div></body></html>`;
   return new Response(doc, {
     status,
     headers: {
       "Content-Type": "text/html; charset=utf-8",
       "Cache-Control": "no-store",
       "X-Frame-Options": "DENY",
-      "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; img-src data:; form-action 'self'; frame-ancestors 'none'",
+      "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; form-action 'self'; frame-ancestors 'none'",
       "Referrer-Policy": "no-referrer",
       ...headers,
     },
   });
 }
 
+// Wygląd „D”: górski nagłówek, białe kanciaste kafelki, trzy kroje pisma.
 const CSS = `
-:root{color-scheme:light dark;--bg:#f6f5f1;--card:#fff;--ink:#1d1f22;--muted:#63676e;--line:#e3e1dc;--accent:#2f6fb0;--ok:#2f7d4f;--warn:#b7791f;--bad:#c0392b;--grid:#ecebe7}
-@media (prefers-color-scheme:dark){:root{--bg:#15171a;--card:#1e2125;--ink:#ecedef;--muted:#a2a7ae;--line:#33373d;--accent:#6aa6e0;--ok:#6cc28f;--warn:#e0b45c;--bad:#ef7b6e;--grid:#2a2e33}}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,sans-serif}
-main{max-width:1000px;margin:0 auto;padding:max(16px,env(safe-area-inset-top)) 16px 32px}
-h1{font-size:28px;margin:0}h2{font-size:17px;margin:0}
-.lead{color:var(--muted);margin:4px 0 16px}.sub{color:var(--muted);font-size:13px;margin:0}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px;margin-bottom:12px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:8px;min-width:0}
-.big{font-size:44px;line-height:1.1;font-variant-numeric:tabular-nums}.status{font-size:26px;line-height:1.2}
-.ok{color:var(--ok)}.warn{color:var(--warn)}.bad{color:var(--bad)}
-dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:0}dt{color:var(--muted)}dd{margin:0;font-variant-numeric:tabular-nums}
-.comp{margin-top:4px}.comp-head{display:flex;justify-content:space-between;gap:8px}
-.bar{height:6px;border-radius:3px;background:var(--grid);overflow:hidden}.bar span{display:block;height:100%;border-radius:3px}
-svg{display:block;width:100%;height:auto}svg text{font-size:11px;fill:var(--muted);font-family:system-ui,sans-serif}
+:root{color-scheme:light;--bg:#EFEAE0;--card:#FFFFFF;--ink:#1F221C;--muted:#6B6E64;--soft:#55584F;--line:#E6E1D5;--green:#2F5D46;--green2:#3A6C53;--cream:#F4F0E6;--accent:#F2B544;--bad:#C4452F;--ok:#2F7D4F;--warn:#B7791F}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Inter,system-ui,-apple-system,sans-serif;-webkit-font-smoothing:antialiased}
+.app{max-width:560px;margin:0 auto;min-height:100vh}
+.disp{font-family:'Bricolage Grotesque',system-ui,sans-serif;letter-spacing:-.02em}
+.mono{font-family:'IBM Plex Mono',ui-monospace,monospace;font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.hero{position:relative;background:var(--green);color:var(--cream);padding:calc(18px + env(safe-area-inset-top)) 20px 112px;overflow:hidden}
+.hero img.foto{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.hero .cien{position:absolute;inset:0;background:rgba(31,58,44,.5)}
+.hero svg.gory{position:absolute;left:0;bottom:0;width:100%;height:130px}
+.hero .top{position:relative;display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.hero .mono{color:var(--cream);opacity:.8}
+.hero h1{font-family:'Bricolage Grotesque',system-ui,sans-serif;font-weight:800;font-size:32px;letter-spacing:-.02em;line-height:1;margin:6px 0 0}
+.hero .licz{font-family:'Bricolage Grotesque',system-ui,sans-serif;font-weight:800;font-size:32px;line-height:1;text-align:right}
+.hero a.wstecz{position:relative;display:inline-flex;align-items:center;gap:6px;color:var(--cream);text-decoration:none;min-height:44px;font-size:14px}
+.tresc{position:relative;margin-top:-62px;padding:0 14px calc(28px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:10px}
+.card{position:relative;background:var(--card);padding:18px;display:flex;flex-direction:column;gap:10px;min-width:0;color:var(--ink);text-decoration:none;clip-path:polygon(0 0,calc(100% - 18px) 0,100% 18px,100% 100%,0 100%)}
+a.card:active{background:#FAF8F3}
+.duzy{font-family:'Bricolage Grotesque',system-ui,sans-serif;font-weight:800;letter-spacing:-.03em;line-height:.92;font-size:46px}
+.duzy small{font-size:18px;font-weight:400;letter-spacing:0;margin-left:2px}
+.sub{color:var(--soft);font-size:13px;margin:0}
+.kafle{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.kafle .card{min-height:128px}
+.skladowe{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;border-top:1px solid var(--line);padding-top:12px}
+.skladowe b{font-family:'Bricolage Grotesque',system-ui,sans-serif;font-weight:600;font-size:21px;display:block}
+.skladowe span{font-size:10px;line-height:1.2;color:var(--muted);display:block;hyphens:auto}
+.ok{color:var(--ok)}.warn{color:var(--warn)}.bad{color:var(--bad)}.hot{color:var(--bad);font-weight:600}
+.kropka{display:inline-block;width:8px;height:8px;background:var(--bad);margin-right:8px}.kropka.ok{background:var(--ok)}
+svg{display:block;width:100%;height:auto}svg text{font-size:10px;fill:var(--muted);font-family:'IBM Plex Mono',ui-monospace,monospace}
+.lista>div{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}.lista>div:last-child{border-bottom:0}
+.lista .co{flex-grow:1;display:flex;flex-direction:column;gap:2px}.lista .co b{font-size:15px;font-weight:600}.lista .co span{font-size:12px;color:var(--muted)}
+.lista .hr{font-family:'Bricolage Grotesque',system-ui,sans-serif;font-weight:600;font-size:22px}
 .tw{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
-th,td{text-align:right;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}th:nth-child(-n+2),td:nth-child(-n+2){text-align:left}th{color:var(--muted);font-weight:500}
-.hot{color:var(--bad);font-weight:600}
-nav{display:flex;gap:16px;flex-wrap:wrap;margin:8px 0 16px}a{color:var(--accent)}
+th,td{text-align:right;padding:8px 6px;border-bottom:1px solid var(--line);white-space:nowrap}th:first-child,td:first-child{text-align:left}th{font-family:'IBM Plex Mono',ui-monospace,monospace;font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);font-weight:500}
+nav.linki{display:flex;gap:18px;flex-wrap:wrap;font-size:14px}nav.linki a{color:var(--green);font-weight:600}
 form{display:flex;flex-direction:column;gap:12px}label{display:flex;flex-direction:column;gap:4px;font-size:14px}
-input,textarea{font:inherit;padding:10px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
-button{font:inherit;background:var(--accent);color:#fff;border:0;border-radius:8px;padding:12px 16px;cursor:pointer}
-details summary{cursor:pointer;color:var(--muted)}details li{color:var(--muted);font-size:13px}
-.note{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--warn);border-radius:8px;padding:12px}
+input,textarea{font:inherit;padding:11px;border-radius:0;border:1px solid var(--line);background:#FBFAF6;color:var(--ink)}
+input[type=checkbox]{width:22px;height:22px;accent-color:var(--green)}
+button{font:inherit;font-weight:600;background:var(--ink);color:var(--cream);border:0;border-radius:0;padding:13px 16px;cursor:pointer}
+button.drugi{background:transparent;color:var(--bad);border:1px solid var(--line)}
+details summary{cursor:pointer;color:var(--soft);font-weight:500;min-height:32px}details li{color:var(--soft);font-size:13px;margin-bottom:6px}
+.note{background:var(--card);border-left:4px solid var(--accent);padding:12px 14px;font-size:14px}
+a{color:var(--green)}
 `;
+
+const ZAWSZE = "M0 130 L0 104 L74 80 L128 100 L190 66 L250 96 L306 74 L356 98 L390 88 L390 130 Z";
+
+/** Sylwetka gór w nagłówku: z profilu GPX trasy, a bez niego rysowana. */
+function sylwetka(p: Profil | null): string {
+  let tyl = "M0 130 L0 84 L46 52 L84 72 L150 18 L200 64 L244 38 L300 80 L338 54 L390 74 L390 130 Z";
+  if (p && p.pkt.length > 3) {
+    const lo = p.min, hi = Math.max(p.max, lo + 1);
+    const pts = p.pkt.map(([k, e]) => `${((k / p.km) * 390).toFixed(1)} ${(96 - ((e - lo) / (hi - lo)) * 84).toFixed(1)}`);
+    tyl = `M0 130 L${pts.join(" L")} L390 130 Z`;
+  }
+  return `<svg class="gory" viewBox="0 0 390 130" preserveAspectRatio="none" aria-hidden="true"><path d="${tyl}" fill="#3A6C53" opacity=".92"/><path d="${ZAWSZE}" fill="#EFEAE0"/></svg>`;
+}
+
+interface Glowka { nad: string; tytul: string; prawo?: [string, string]; wstecz?: boolean }
+/** Cała strona: górski nagłówek (zdjęcie + sylwetka z GPX) i treść w kafelkach. */
+async function strona(env: Env, title: string, g: Glowka, tresc: string, status = 200): Promise<Response> {
+  const u = await readSettings(env);
+  const profil = await env.OAUTH_KV.get<Profil>(PROFIL_KEY, "json");
+  const foto = u.zdjecie ? `<img class="foto" src="/tlo?v=${esc(u.zdjecie)}" alt=""><div class="cien"></div>` : "";
+  const body = `<header class="hero">${foto}${sylwetka(profil)}
+  ${g.wstecz ? '<a class="wstecz" href="/panel"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Wróć</a>' : ""}
+  <div class="top"><div><span class="mono">${esc(g.nad)}</span><h1>${esc(g.tytul)}</h1></div>${g.prawo ? `<div><div class="licz">${esc(g.prawo[0])}</div><div class="mono" style="text-align:right">${esc(g.prawo[1])}</div></div>` : ""}</div>
+</header><main class="tresc">${tresc}</main>`;
+  return html(title, body, status);
+}
 
 // ---------- sesja ----------
 
@@ -100,7 +147,10 @@ export async function startSession(env: Env, login: string): Promise<Response> {
   });
 }
 
-const formularzHasla = (blad = "") => html("BIEGapka · logowanie", `<h1>BIEGapka</h1>${blad ? `<p class="note">${esc(blad)}</p>` : ""}
+const prostaStrona = (title: string, tytul: string, tresc: string, status = 200) =>
+  html(title, `<header class="hero">${sylwetka(null)}<div class="top"><div><span class="mono">Prywatny panel treningowy</span><h1>${esc(tytul)}</h1></div></div></header><main class="tresc">${tresc}</main>`, status);
+
+const formularzHasla = (blad = "") => prostaStrona("BIEGapka · logowanie", "BIEGapka", `${blad ? `<p class="note">${esc(blad)}</p>` : ""}
 <form method="post" action="/logowanie" class="card"><label>Hasło<input name="haslo" type="password" autocomplete="current-password" required autofocus></label><button type="submit">Zaloguj</button></form>`, blad ? 401 : 200);
 
 /** Logowanie hasłem (gdy ustawiony jest sekret PANEL_HASLO). Po 10 błędnych próbach w 15 minut blokada. */
@@ -163,13 +213,16 @@ interface Ustawienia {
   punktyTxt: string; // linie: „Nazwa; km; limit od startu h:mm” (limit opcjonalny)
   obowiazkoweTxt: string; // jedna rzecz w linii
   zalecaneTxt: string;
+  miejsce: string; // np. „Pieniny · Szczawnica”
+  zdjecie: string; // znacznik wersji wgranego zdjęcia tła, pusty = brak
 }
 
 const DOMYSLNE: Ustawienia = {
   imie: "", bieg: "", dataStartu: "", dystansKm: 0, przewyzszenieM: 0, limitHr: null, rhrProg: null,
   tygGodz: null, tygPrzewM: null, najdlGodz: null, najdlPrzewM: null, strefa: "Europe/Warsaw",
-  linkStrony: "", linkRegulamin: "", godzinaStartu: "", limitH: null, punktyTxt: "", obowiazkoweTxt: "", zalecaneTxt: "",
+  linkStrony: "", linkRegulamin: "", godzinaStartu: "", limitH: null, punktyTxt: "", obowiazkoweTxt: "", zalecaneTxt: "", miejsce: "", zdjecie: "",
 };
+const ZDJECIE_KEY = "biegapka:zdjecie";
 const PROFIL_KEY = "biegapka:profil";
 const SPAKOWANE_KEY = "biegapka:spakowane";
 
@@ -233,14 +286,13 @@ async function settingsPage(request: Request, env: Env, saved = false, blad = ""
   const profil = await env.OAUTH_KV.get<Profil>(PROFIL_KEY, "json");
   const token = await csrfFor(request);
   const v = (x: unknown) => (x == null || x === 0 || x === "" ? "" : esc(x));
-  return html("BIEGapka · ustawienia", `
-<h1>Ustawienia</h1>
-<nav><a href="/panel">← Panel</a></nav>
+  return strona(env, "BIEGapka · ustawienia", { nad: "Twój bieg i cele", tytul: "Ustawienia", wstecz: true }, `
 ${saved ? '<p class="note">Zapisano. <a href="/panel">Przejdź do panelu</a></p>' : ""}${blad ? `<p class="note"><b>Nie zapisano.</b> ${esc(blad)}</p>` : ""}
 <form method="post" action="/ustawienia" class="card">
   <input type="hidden" name="csrf" value="${token}">
   <label>Imię (na panelu)<input name="imie" maxlength="40" value="${v(u.imie)}"></label>
   <label>Bieg docelowy<input name="bieg" maxlength="80" required value="${v(u.bieg)}" placeholder="np. Dziki Groń 65 km"></label>
+  <label>Miejsce (w nagłówku)<input name="miejsce" maxlength="60" value="${v(u.miejsce)}" placeholder="np. Pieniny · Szczawnica"></label>
   <label>Data startu<input name="dataStartu" type="date" required value="${v(u.dataStartu)}"></label>
   <label>Dystans (km)<input name="dystansKm" inputmode="decimal" required value="${v(u.dystansKm)}"></label>
   <label>Przewyższenie trasy (m w górę)<input name="przewyzszenieM" inputmode="numeric" required value="${v(u.przewyzszenieM)}"></label>
@@ -263,13 +315,49 @@ ${saved ? '<p class="note">Zapisano. <a href="/panel">Przejdź do panelu</a></p>
   </details>
   <button type="submit">Zapisz</button>
 </form>
-<form method="post" action="/ustawienia/gpx" enctype="multipart/form-data" class="card" style="margin-top:12px">
+<form method="post" action="/ustawienia/gpx" enctype="multipart/form-data" class="card">
   <input type="hidden" name="csrf" value="${token}">
-  <h2>Profil trasy (plik GPX)</h2>
+  <span class="mono">Profil trasy (plik GPX)</span>
   <p class="sub">${profil ? `Wgrany: ${esc(profil.nazwa)}, ${profil.km} km, ${profil.wGore} m w górę. Nowy plik zastąpi obecny.` : "Pobierz plik GPX ze strony biegu i wgraj go tutaj."}</p>
   <input type="file" name="gpx" accept=".gpx,application/gpx+xml,application/xml,text/xml" required>
   <button type="submit">Wgraj GPX</button>
+  <p class="sub">Z profilu trasy rysowane są góry w nagłówku.</p>
+</form>
+<form method="post" action="/ustawienia/zdjecie" enctype="multipart/form-data" class="card">
+  <input type="hidden" name="csrf" value="${token}">
+  <span class="mono">Zdjęcie w tle nagłówka</span>
+  <p class="sub">${u.zdjecie ? "Zdjęcie jest wgrane. Nowe zastąpi obecne." : "Twoje zdjęcie gór, trasy albo startu (JPG lub PNG, do 8 MB)."}</p>
+  <input type="file" name="zdjecie" accept="image/jpeg,image/png,image/webp">
+  <button type="submit">Wgraj zdjęcie</button>
+  ${u.zdjecie ? '<button type="submit" name="usun" value="1" class="drugi" formnovalidate>Usuń zdjęcie</button>' : ""}
 </form>`);
+}
+
+/** Zdjęcie tła: zapis w KV (do 8 MB), podgląd tylko dla zalogowanych. */
+async function saveZdjecie(request: Request, env: Env): Promise<Response> {
+  const f = await request.formData();
+  if (String(f.get("csrf") ?? "") !== (await csrfFor(request))) return html("Błąd", '<p>Formularz wygasł. <a href="/ustawienia">Spróbuj ponownie</a>.</p>', 400);
+  const u = await readSettings(env);
+  if (f.get("usun")) {
+    await env.OAUTH_KV.delete(ZDJECIE_KEY);
+    await env.OAUTH_KV.put(SETTINGS_KEY, JSON.stringify({ ...u, zdjecie: "" }));
+    return settingsPage(request, env, true);
+  }
+  const plik = f.get("zdjecie") as unknown as { arrayBuffer?: () => Promise<ArrayBuffer>; type?: string; size?: number } | null;
+  if (!plik || typeof plik.arrayBuffer !== "function" || !plik.size) return settingsPage(request, env, false, "Nie wybrano zdjęcia.");
+  if (plik.size > 8_000_000) return settingsPage(request, env, false, "Zdjęcie jest za duże (limit 8 MB). Wyślij mniejsze albo zrób zrzut ekranu zdjęcia.");
+  const buf = new Uint8Array(await plik.arrayBuffer());
+  const typ = buf[0] === 0xff && buf[1] === 0xd8 ? "image/jpeg" : buf[0] === 0x89 && buf[1] === 0x50 ? "image/png" : buf[8] === 0x57 && buf[9] === 0x45 ? "image/webp" : "";
+  if (!typ) return settingsPage(request, env, false, "To nie jest zdjęcie JPG, PNG ani WebP. Na iPhonie wybierz zdjęcie z galerii, Safari samo zamieni format.");
+  await env.OAUTH_KV.put(ZDJECIE_KEY, buf, { metadata: { typ } });
+  await env.OAUTH_KV.put(SETTINGS_KEY, JSON.stringify({ ...u, zdjecie: Date.now().toString(36) }));
+  return settingsPage(request, env, true);
+}
+
+async function tlo(env: Env): Promise<Response> {
+  const { value, metadata } = await env.OAUTH_KV.getWithMetadata<{ typ: string }>(ZDJECIE_KEY, "arrayBuffer");
+  if (!value) return new Response("Brak", { status: 404 });
+  return new Response(value, { headers: { "Content-Type": metadata?.typ ?? "image/jpeg", "Cache-Control": "private, max-age=31536000, immutable", "X-Content-Type-Options": "nosniff" } });
 }
 
 async function saveSettings(request: Request, env: Env): Promise<Response> {
@@ -296,6 +384,7 @@ async function saveSettings(request: Request, env: Env): Promise<Response> {
     punktyTxt: text(f.get("punktyTxt"), 4000),
     obowiazkoweTxt: text(f.get("obowiazkoweTxt"), 3000),
     zalecaneTxt: text(f.get("zalecaneTxt"), 3000),
+    miejsce: text(f.get("miejsce"), 60),
   };
   const braki: string[] = [];
   if (!u.bieg) braki.push("bieg docelowy");
@@ -433,7 +522,7 @@ function policz(u: Ustawienia, dzis: string, d: Awaited<ReturnType<typeof pobier
   const slaba = (n?: Noc) => !!n && (n.senH < 6 || (n.ocena != null && n.ocena < 60));
   const powody: string[] = [];
   if (rd && prog != null && (rd.rhr as number) >= prog) powody.push(`RHR ${rd.rhr} (próg ${prog})`);
-  if (ost && ost.senH < 6) powody.push(`sen ${ost.senH} h (poniżej 6 h)`);
+  if (ost && ost.senH < 6) powody.push(`sen ${String(ost.senH).replace(".", ",")} h (poniżej 6 h)`);
   if (ost && ost.ocena != null && ost.ocena < 60) powody.push(`ocena snu ${ost.ocena} (poniżej 60)`);
   if (slaba(ost) && slaba(przed)) powody.push("dwie słabe noce z rzędu: lżejszy tydzień");
 
@@ -448,7 +537,7 @@ function policz(u: Ustawienia, dzis: string, d: Awaited<ReturnType<typeof pobier
 
 // ---------- wykresy SVG (rysowane na serwerze) ----------
 
-function bars(rows: { l: string; v: number; bad?: boolean; t: string }[], cel: number | null, celL: string, fmt: (v: number) => string, aria: string): string {
+function bars(rows: { l: string; v: number; bad?: boolean; wyr?: boolean; t: string }[], cel: number | null, celL: string, fmt: (v: number) => string, aria: string): string {
   const W = 360, H = 170, m = { t: 18, r: 4, b: 22, l: 4 };
   const top = Math.max(...rows.map((r) => r.v), cel ?? 0, 0.001) * 1.15;
   const y = (v: number) => H - m.b - (v / top) * (H - m.t - m.b);
@@ -458,11 +547,11 @@ function bars(rows: { l: string; v: number; bad?: boolean; t: string }[], cel: n
   let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(aria)}"><line x1="${m.l}" x2="${W - m.r}" y1="${y(0)}" y2="${y(0)}" stroke="var(--line)"/>`;
   rows.forEach((r, i) => {
     const x = m.l + i * bw + (bw - w) / 2;
-    s += `<rect x="${x.toFixed(1)}" y="${y(r.v).toFixed(1)}" width="${w.toFixed(1)}" height="${(y(0) - y(r.v)).toFixed(1)}" rx="3" fill="${r.bad ? "var(--bad)" : "var(--accent)"}"><title>${esc(r.t)}</title></rect>`;
+    s += `<rect x="${x.toFixed(1)}" y="${y(r.v).toFixed(1)}" width="${w.toFixed(1)}" height="${(y(0) - y(r.v)).toFixed(1)}" fill="${r.bad ? "var(--bad)" : r.wyr ? "var(--accent)" : "var(--ink)"}"><title>${esc(r.t)}</title></rect>`;
     if (w >= 24) s += `<text x="${(x + w / 2).toFixed(1)}" y="${(y(r.v) - 4).toFixed(1)}" text-anchor="middle">${esc(fmt(r.v))}</text>`;
     if ((rows.length - 1 - i) % co === 0) s += `<text x="${(x + w / 2).toFixed(1)}" y="${H - 6}" text-anchor="middle">${esc(r.l)}</text>`;
   });
-  if (cel != null) s += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(cel)}" y2="${y(cel)}" stroke="var(--muted)" stroke-dasharray="4 3"/><text x="${W - m.r}" y="${y(cel) - 4}" text-anchor="end">${esc(celL)}</text>`;
+  if (cel != null) s += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(cel)}" y2="${y(cel)}" stroke="var(--bad)" stroke-dasharray="3 4"/><text x="${W - m.r}" y="${y(cel) - 4}" text-anchor="end" style="fill:var(--bad)">${esc(celL)}</text>`;
   return s + "</svg>";
 }
 
@@ -475,12 +564,12 @@ function line(rows: { d: string; v: number | null }[], opt: { pas?: [number, num
   const x = (i: number) => m.l + 6 + (i * (W - m.l - m.r - 12)) / Math.max(1, rows.length - 1);
   let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(opt.aria)}">`;
   const step = Math.max(1, Math.round((hi - lo) / 4));
-  for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) s += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)"/><text x="${m.l - 4}" y="${y(v) + 4}" text-anchor="end">${v}</text>`;
-  if (opt.pas && opt.pas[0] != null) s += `<rect x="${m.l}" width="${W - m.l - m.r}" y="${y(opt.pas[1])}" height="${Math.max(0, y(opt.pas[0]) - y(opt.pas[1]))}" fill="var(--grid)" opacity=".8"/>`;
-  if (opt.prog != null) s += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(opt.prog)}" y2="${y(opt.prog)}" stroke="var(--bad)" stroke-dasharray="4 3"/><text x="${W - m.r}" y="${y(opt.prog) - 4}" text-anchor="end">${esc(opt.progL ?? "")}</text>`;
+  for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) s += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${m.l - 4}" y="${y(v) + 4}" text-anchor="end">${v}</text>`;
+  if (opt.pas && opt.pas[0] != null) s += `<rect x="${m.l}" width="${W - m.l - m.r}" y="${y(opt.pas[1])}" height="${Math.max(0, y(opt.pas[0]) - y(opt.pas[1]))}" fill="var(--bg)"/>`;
+  if (opt.prog != null) s += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(opt.prog)}" y2="${y(opt.prog)}" stroke="var(--bad)" stroke-dasharray="3 4"/><text x="${W - m.r}" y="${y(opt.prog) - 4}" text-anchor="end" style="fill:var(--bad)">${esc(opt.progL ?? "")}</text>`;
   const pts = rows.map((r, i) => (r.v == null ? null : [x(i), y(r.v), r] as const)).filter(Boolean) as [number, number, { d: string; v: number }][];
-  s += `<polyline fill="none" stroke="var(--accent)" stroke-width="2" points="${pts.map((p) => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(" ")}"/>`;
-  for (const [px, py, r] of pts) s += `<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="4" fill="${opt.bad && opt.bad(r.v) ? "var(--bad)" : "var(--accent)"}"><title>${esc(`${dm(r.d)}: ${r.v} ${opt.jedn}`)}</title></circle>`;
+  s += `<polyline fill="none" stroke="var(--ink)" stroke-width="2.5" stroke-linejoin="round" points="${pts.map((p) => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(" ")}"/>`;
+  for (const [px, py, r] of pts) s += `<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="4.5" stroke="var(--ink)" stroke-width="2" fill="${opt.bad && opt.bad(r.v) ? "var(--bad)" : "#FFFFFF"}"><title>${esc(`${dm(r.d)}: ${r.v} ${opt.jedn}`)}</title></circle>`;
   const co = Math.ceil(rows.length / 7);
   rows.forEach((r, i) => { if ((rows.length - 1 - i) % co === 0) s += `<text x="${x(i).toFixed(1)}" y="${H - 6}" text-anchor="middle">${dm(r.d)}</text>`; });
   return s + "</svg>";
@@ -488,81 +577,140 @@ function line(rows: { d: string; v: number | null }[], opt: { pas?: [number, num
 
 // ---------- panel ----------
 
-async function panel(env: Env): Promise<Response> {
+/** Wspólne pobranie i przeliczenie dla stron z danymi Garmina; przy błędzie gotowa strona z komunikatem. */
+async function dane(env: Env): Promise<{ u: Ustawienia; dzis: string; d: Awaited<ReturnType<typeof pobierz>>; w: ReturnType<typeof policz> } | Response> {
   const u = await readSettings(env);
   if (!u.bieg || !u.dataStartu) return redirect("/ustawienia");
   const dzis = dzisW(u.strefa);
-  let d;
   try {
-    d = await pobierz(env, dzis);
+    const d = await pobierz(env, dzis);
+    return { u, dzis, d, w: policz(u, dzis, d) };
   } catch (err) {
     const msg = err instanceof GarminError ? err.message : String((err as Error)?.message ?? err);
     const klucz = err instanceof GarminError && (err.status === 401 || err.status === 403 || /token|key/i.test(msg));
-    return html("BIEGapka", `<h1>BIEGapka</h1><p class="note">Nie udało się pobrać danych z Garmina: ${esc(msg)}${klucz ? "<br><br>Najczęstsza przyczyna: klucz Garmina wygasł albo został usunięty. Utwórz nowy w Garmin Connect (Ustawienia → Personal API Key) i wpisz go w Cloudflare jako sekret <b>GARMIN_API_KEY</b> (Settings → Variables and secrets, nie w sekcji Builds), potem Deploy." : ""}</p><nav><a href="/panel">Spróbuj ponownie</a></nav>`, 502);
+    return strona(env, "BIEGapka", { nad: "Garmin nie odpowiada", tytul: "BIEGapka" }, `<div class="card"><p>Nie udało się pobrać danych z Garmina: ${esc(msg)}</p>${klucz ? "<p class=\"sub\">Najczęstsza przyczyna: klucz Garmina wygasł albo został usunięty. Utwórz nowy w Garmin Connect (Ustawienia → Personal API Key) i wpisz go w Cloudflare jako sekret <b>GARMIN_API_KEY</b> (Settings → Variables and secrets, nie w sekcji Builds), potem Deploy.</p>" : ""}<nav class="linki"><a href="/panel">Spróbuj ponownie</a></nav></div>`, 502);
   }
-  const w = policz(u, dzis, d);
+}
+
+const DNI_TYG = ["nd", "pon", "wt", "śr", "czw", "pt", "sob"];
+const nadDzis = (dzis: string, faza: string) => `${DNI_TYG[new Date(`${dzis}T12:00:00Z`).getUTCDay()]} ${dm(dzis)} · faza ${faza.toLowerCase()}`;
+const liczba = (x: number, miejsca = 1) => x.toFixed(miejsca).replace(".", ",");
+
+/** Droga na szczyt: kropka na ścieżce w miejscu, które odpowiada gotowości. */
+function droga(proc: number): string {
+  const P: [number, number][] = [[4, 64], [66, 44], [112, 52], [170, 24], [222, 34], [312, 6]];
+  const seg = P.slice(1).map((q, i) => Math.hypot(q[0] - P[i][0], q[1] - P[i][1]));
+  const total = seg.reduce((a, b) => a + b, 0);
+  const pozycja = (f: number): [number, number, number] => {
+    let reszta = Math.max(0, Math.min(1, f)) * total;
+    for (let i = 0; i < seg.length; i++) {
+      if (reszta <= seg[i] || i === seg.length - 1) { const t = Math.min(1, reszta / seg[i]); return [P[i][0] + (P[i + 1][0] - P[i][0]) * t, P[i][1] + (P[i + 1][1] - P[i][1]) * t, i]; }
+      reszta -= seg[i];
+    }
+    return [P[5][0], P[5][1], 4];
+  };
+  const [x, y, i] = pozycja(proc / 100);
+  const przebyta = [...P.slice(0, i + 1), [x, y]].map((q) => q.map((n) => n.toFixed(1)).join(",")).join(" ");
+  const znak = (f: number, l: string) => { const [a, b] = pozycja(f); return `<line x1="${a.toFixed(1)}" x2="${a.toFixed(1)}" y1="${(b + 6).toFixed(1)}" y2="${(b + 14).toFixed(1)}" stroke="var(--muted)"/><text x="${a.toFixed(1)}" y="${(b + 24).toFixed(1)}" text-anchor="middle">${l}</text>`; };
+  return `<svg viewBox="0 0 318 76" role="img" aria-label="Droga na szczyt: ${proc} procent">
+<polyline points="${P.map((q) => q.join(",")).join(" ")}" fill="none" stroke="var(--line)" stroke-width="5" stroke-linecap="square" stroke-dasharray="1 9"/>
+<polyline points="${przebyta}" fill="none" stroke="var(--ink)" stroke-width="5" stroke-linejoin="miter"/>
+${znak(0.5, "50%")}${znak(0.8, "80%")}
+<path d="M304 6 L312 0 L312 12 Z" fill="var(--bad)"/>
+<rect x="${(x - 7).toFixed(1)}" y="${(y - 7).toFixed(1)}" width="14" height="14" transform="rotate(45 ${x.toFixed(1)} ${y.toFixed(1)})" fill="var(--accent)" stroke="var(--ink)" stroke-width="2"/></svg>`;
+}
+
+async function panel(env: Env): Promise<Response> {
+  const r = await dane(env);
+  if (r instanceof Response) return r;
+  const { u, dzis, d, w } = r;
   const odp = w.powody.length > 0;
-  const kolor = (p: number) => (p >= 80 ? "var(--ok)" : p >= 40 ? "var(--accent)" : "var(--warn)");
+  const spak = new Set((await env.OAUTH_KV.get<string[]>(SPAKOWANE_KEY, "json")) ?? []);
+  const obow = linie(u.obowiazkoweTxt);
+  const profil = await env.OAUTH_KV.get<Profil>(PROFIL_KEY, "json");
+  const tydz = w.tygodnie[3];
+  const srSen = mean(d.noce.slice(-7).map((n) => n.senH));
+  const krotko = ["najdłuższy wysiłek", "przewyż­szenie", "objętość", "wydajność tlenowa", w.limit ? "tętno na podbiegach" : "podejścia"];
+  const maxHr = d.aktywnosci.reduce((m, a) => Math.max(m, a.maxHr ?? 0), 0);
 
-  const tabela = d.aktywnosci
-    .slice()
-    .sort((a, b) => b.data.localeCompare(a.data))
-    .map((r) => `<tr><td>${dm(r.data)}</td><td title="${esc(r.nazwa)}">${esc(NAZWY[r.typ] ?? r.typ)}</td><td>${r.czasMin}</td><td>${r.km || ""}</td><td>${r.wGore || ""}</td><td>${r.srHr ?? ""}</td><td${w.limit && (r.maxHr ?? 0) > w.limit ? ' class="hot"' : ""}>${r.maxHr ?? ""}</td></tr>`)
-    .join("");
+  const mini = profil
+    ? (() => { const lo = profil.min, hi = Math.max(profil.max, lo + 1); const pts = profil.pkt.map(([k, e]) => `${((k / profil.km) * 322).toFixed(1)},${(42 - ((e - lo) / (hi - lo)) * 38).toFixed(1)}`).join(" "); return `<svg viewBox="0 0 322 44" aria-hidden="true"><polygon points="0,44 ${pts} 322,44" fill="var(--bg)"/><polyline points="${pts}" fill="none" stroke="var(--ink)" stroke-width="1.5"/></svg>`; })()
+    : "";
 
-  const body = `
-<h1>${esc(u.imie ? `BIEGapka · ${u.imie}` : "BIEGapka")}</h1>
-<p class="lead">${esc(u.bieg)} (${u.dystansKm} km, ${u.przewyzszenieM} m w górę) · faza: <b>${esc(w.faza)}</b>${w.dniDo != null && w.dniDo >= 0 ? ` · do startu: <b>${w.dniDo} dni</b>` : ""}</p>
-<nav><a href="/bieg">Bieg: trasa, limity, wyposażenie</a><a href="/ustawienia">Ustawienia</a><a href="/panel">Odśwież</a><a href="/wyloguj">Wyloguj</a></nav>
-
-<section class="grid">
-  <article class="card">
-    <h2>Dziś</h2>
-    <div class="status ${odp ? "bad" : "ok"}">${odp ? "Odpoczynek lub lekki ruch" : "Trening według planu"}</div>
-    <p class="sub">${odp ? `Powód: ${esc(w.powody.join(" · "))}` : "RHR, sen i jego ocena w normie."}${w.limit ? ` Limit tętna ${w.limit}.` : ""}</p>
-    <dl>
-      <dt>Sen</dt><dd>${w.ost ? `${w.ost.senH} h, ocena ${w.ost.ocena ?? "—"}` : "—"}</dd>
-      <dt>RHR</dt><dd>${w.rd ? `${w.rd.rhr} bpm` : "—"}${w.prog != null ? ` (próg odpoczynku ${w.prog}${u.rhrProg == null ? ", szacunek" : ""})` : ""}</dd>
-      <dt>HRV</dt><dd>${w.hd ? `${w.hd.hrv} ms${w.hd.od != null ? ` (baza ${w.hd.od}–${w.hd.do})` : ""}` : "—"}</dd>
-    </dl>
-  </article>
-  <article class="card">
-    <h2>Gotowość do startu</h2>
-    <p class="sub">Ostatnie 28 dni · każda składowa to % celu szczytowego</p>
-    <div class="big">${w.gotowosc}%</div>
-    ${w.skladowe.map((k) => `<div class="comp"><div class="comp-head"><span>${esc(k.nazwa)} (${k.waga}%)</span><b>${k.proc}%</b></div><div class="bar"><span style="width:${Math.max(2, k.proc)}%;background:${kolor(k.proc)}"></span></div><p class="sub">${esc(k.opis)}</p></div>`).join("")}
-  </article>
+  const tresc = `
+<section class="card">
+  <span class="mono"><span class="kropka ${odp ? "" : "ok"}"></span>Dziś</span>
+  <span class="disp" style="font-weight:600;font-size:34px;line-height:1.02">${odp ? "Odpoczynek." : "Trening wg planu."}</span>
+  <p class="sub" style="font-size:14px">${odp ? `${esc(w.powody.join(" · "))}.` : "RHR, sen i jego ocena w normie."}${w.limit ? ` Limit tętna ${w.limit}.` : ""}</p>
 </section>
 
-<section class="grid">
-  <article class="card"><h2>Czas treningu w tygodniu</h2><p class="sub">7-dniowe bloki · cel ${w.c.tygGodz} h</p>
-    ${bars(w.tygodnie.map((t) => ({ l: t.etykieta, v: t.godz, t: `${t.etykieta}: ${t.godz} h, treningów ${t.n}` })), w.c.tygGodz, `cel ${w.c.tygGodz} h`, (v) => `${v.toFixed(1)} h`, "Godziny treningu w ostatnich czterech tygodniach")}</article>
-  <article class="card"><h2>Przewyższenie w tygodniu</h2><p class="sub">Z wchodzeniem po schodach · cel ${w.c.tygPrzewM} m</p>
-    ${bars(w.tygodnie.map((t) => ({ l: t.etykieta, v: t.wGore, t: `${t.etykieta}: ${t.wGore} m` })), w.c.tygPrzewM, `cel ${w.c.tygPrzewM} m`, (v) => `${Math.round(v)} m`, "Przewyższenie w ostatnich czterech tygodniach")}</article>
+<section class="card">
+  <div style="display:flex;justify-content:space-between"><span class="mono">Droga na szczyt</span><span class="mono">28 dni</span></div>
+  <div style="display:flex;align-items:flex-end;gap:12px"><span class="duzy" style="font-size:76px">${w.gotowosc}<small style="font-size:34px;color:#9A9C93">%</small></span><span class="sub" style="padding-bottom:4px">gotowości do startu<br>${w.faza !== "—" ? `faza: ${esc(w.faza)}` : ""}</span></div>
+  ${droga(w.gotowosc)}
+  <div class="skladowe">${w.skladowe.map((k, i) => `<div title="${esc(`${k.nazwa}: ${k.opis}`)}"><b>${k.proc}</b><span>${krotko[i]}</span></div>`).join("")}</div>
+  <details><summary>Co oznaczają te liczby</summary><ul>${w.skladowe.map((k) => `<li><b>${esc(k.nazwa)} ${k.proc}%</b> (waga ${k.waga}%): ${esc(k.opis)}</li>`).join("")}</ul></details>
 </section>
 
-<section class="grid">
-  <article class="card"><h2>Sen</h2><p class="sub">14 nocy · granica 6 h</p>
-    ${bars(d.noce.map((n) => ({ l: dm(n.data), v: n.senH, bad: n.senH < 6, t: `${dm(n.data)}: ${n.senH} h, ocena ${n.ocena ?? "—"}` })), 6, "6 h", (v) => v.toFixed(1), "Godziny snu w ostatnich 14 nocach")}</article>
-  <article class="card"><h2>Tętno spoczynkowe</h2><p class="sub">14 dni${w.prog != null ? ` · próg odpoczynku ${w.prog}` : ""}</p>
-    ${line(d.dni.map((x) => ({ d: x.data, v: x.rhr })), { prog: w.prog, progL: w.prog != null ? `odpoczynek od ${w.prog}` : "", bad: (v) => w.prog != null && v >= w.prog, aria: "Tętno spoczynkowe w ostatnich 14 dniach", jedn: "bpm" })}</article>
-  <article class="card"><h2>HRV</h2><p class="sub">14 nocy · pas: baza z Garmina</p>
-    ${line(d.hrv.map((h) => ({ d: h.data, v: h.hrv })), { pas: w.hd && w.hd.od != null && w.hd.do != null ? [w.hd.od, w.hd.do] : null, bad: (v) => !!w.hd && w.hd.od != null && v < w.hd.od, aria: "HRV z nocy w ostatnich 14 dniach", jedn: "ms" })}</article>
+<div class="kafle">
+  <a class="card" href="/regeneracja"><span class="mono">Sen</span><span class="duzy"${w.ost && w.ost.senH < 6 ? ' style="color:var(--bad)"' : ""}>${w.ost ? liczba(w.ost.senH) : "—"}<small>h</small></span><span class="sub">ocena ${w.ost?.ocena ?? "—"}${Number.isFinite(srSen) ? ` · średnio ${liczba(srSen)} h` : ""}</span></a>
+  <a class="card" href="/regeneracja"><span class="mono">Tętno spocz.</span><span class="duzy"${w.rd && w.prog != null && (w.rd.rhr as number) >= w.prog ? ' style="color:var(--bad)"' : ""}>${w.rd?.rhr ?? "—"}</span><span class="sub">${w.prog != null ? `próg odpoczynku ${w.prog}` : ""}</span></a>
+  <a class="card" href="/regeneracja"><span class="mono">HRV</span><span class="duzy">${w.hd?.hrv ?? "—"}<small>ms</small></span><span class="sub">${w.hd && w.hd.od != null ? `baza ${w.hd.od}–${w.hd.do}` : ""}</span></a>
+  <a class="card" href="/treningi"><span class="mono">Ten tydzień</span><span class="duzy">${liczba(tydz.godz)}<small>h</small></span><span class="sub">${tydz.wGore} m w górę · cel ${w.c.tygGodz} h</span></a>
+</div>
+
+${w.limit ? `<a class="card" href="/treningi" style="flex-direction:row;justify-content:space-between;align-items:center"><span style="display:flex;flex-direction:column;gap:2px"><span class="mono">Limit tętna ${w.limit} · 28 dni</span><span>najwyżej ${maxHr} bpm</span></span><span class="duzy" style="font-size:34px${w.przekroczenia.length ? ";color:var(--bad)" : ""}">${w.przekroczenia.length}×</span></a>` : `<a class="card" href="/treningi"><span class="mono">Treningi · 28 dni</span><span>${d.aktywnosci.length} aktywności</span></a>`}
+
+<a class="card" href="/bieg">
+  <div style="display:flex;justify-content:space-between;gap:8px"><span class="mono">Bieg docelowy</span><span class="mono">${esc(u.dataStartu.split("-").reverse().slice(0, 2).join("."))}${u.godzinaStartu ? ` · ${esc(u.godzinaStartu)}` : ""}</span></div>
+  <span class="disp" style="font-weight:600;font-size:26px;line-height:1.05">${esc(u.bieg)}</span>
+  ${mini}
+  <div class="sub" style="display:flex;flex-wrap:wrap;gap:6px 16px"><span><b style="color:var(--ink)">${u.dystansKm}</b> km</span><span><b style="color:var(--ink)">${u.przewyzszenieM}</b> m</span>${u.limitH ? `<span><b style="color:var(--ink)">${liczba(u.limitH, u.limitH % 1 ? 1 : 0)}</b> h limit</span>` : ""}${obow.length ? `<span>sprzęt <b style="color:var(--ink)">${obow.filter((x) => spak.has(x)).length}/${obow.length}</b></span>` : ""}</div>
+</a>
+
+<nav class="linki" style="padding:6px 4px"><a href="/ustawienia">Ustawienia</a><a href="/panel">Odśwież</a><a href="/wyloguj">Wyloguj</a></nav>`;
+  return strona(env, "BIEGapka", { nad: nadDzis(dzis, w.faza), tytul: u.imie ? `BIEGapka · ${u.imie}` : "BIEGapka", prawo: w.dniDo != null && w.dniDo >= 0 ? [String(w.dniDo), u.miejsce || "dni do startu"] : undefined }, tresc);
+}
+
+async function regeneracja(env: Env): Promise<Response> {
+  const r = await dane(env);
+  if (r instanceof Response) return r;
+  const { d, w } = r;
+  const srSen = mean(d.noce.map((n) => n.senH)), srOc = mean(d.noce.filter((n) => n.ocena != null).map((n) => n.ocena as number));
+  const pod = w.hd && w.hd.od != null ? d.hrv.filter((h) => (h.hrv ?? 99) < (w.hd!.od as number)).length : 0;
+  const dniProg = w.prog != null ? d.dni.filter((x) => (x.rhr ?? 0) >= (w.prog as number)).length : 0;
+  const tresc = `
+<section class="card"><div style="display:flex;justify-content:space-between;align-items:flex-end;gap:8px"><div><span class="mono">Sen</span><div class="duzy" style="font-size:44px">${Number.isFinite(srSen) ? liczba(srSen) : "—"}<small>h średnio</small></div></div><span class="sub" style="text-align:right">ocena średnio ${Number.isFinite(srOc) ? Math.round(srOc) : "—"}<br>ostatnia noc ${w.ost ? liczba(w.ost.senH) : "—"} h</span></div>
+${bars(d.noce.map((n, i, a) => ({ l: dm(n.data), v: n.senH, bad: n.senH < 6, wyr: i === a.length - 1 && n.senH >= 6, t: `${dm(n.data)}: ${n.senH} h, ocena ${n.ocena ?? "—"}` })), 6, "6 h", (v) => liczba(v), "Godziny snu w ostatnich 14 nocach")}</section>
+<section class="card"><div style="display:flex;justify-content:space-between;align-items:flex-end;gap:8px"><div><span class="mono">Tętno spoczynkowe</span><div class="duzy" style="font-size:44px">${w.rd?.rhr ?? "—"}<small>bpm dziś</small></div></div><span class="sub" style="text-align:right">${dniProg} dni z ${w.prog ?? "—"}+<br>${r.u.rhrProg == null ? "próg: Twoja średnia + 5" : "próg z ustawień"}</span></div>
+${line(d.dni.map((x) => ({ d: x.data, v: x.rhr })), { prog: w.prog, progL: w.prog != null ? `odpoczynek od ${w.prog}` : "", bad: (v) => w.prog != null && v >= w.prog, aria: "Tętno spoczynkowe w ostatnich 14 dniach", jedn: "bpm" })}</section>
+<section class="card"><div style="display:flex;justify-content:space-between;align-items:flex-end;gap:8px"><div><span class="mono">HRV z nocy</span><div class="duzy" style="font-size:44px">${w.hd?.hrv ?? "—"}<small>ms</small></div></div><span class="sub" style="text-align:right">${w.hd && w.hd.od != null ? `baza ${w.hd.od}–${w.hd.do}<br>${pod} noce poniżej` : ""}</span></div>
+${line(d.hrv.map((h) => ({ d: h.data, v: h.hrv })), { pas: w.hd && w.hd.od != null && w.hd.do != null ? [w.hd.od, w.hd.do] : null, bad: (v) => !!w.hd && w.hd.od != null && v < w.hd.od, aria: "HRV z nocy w ostatnich 14 dniach", jedn: "ms" })}</section>
+<section class="card" style="flex-direction:row;gap:12px"><span class="duzy" style="font-size:26px">!</span><span class="sub">Zasada: RHR ${w.prog ?? "—"}+, sen poniżej 6 h albo ocena snu poniżej 60 oznacza odpoczynek. Dwie słabe noce z rzędu: lżejszy tydzień.</span></section>`;
+  return strona(env, "BIEGapka · regeneracja", { nad: "Ostatnie 14 nocy · Garmin", tytul: "Regeneracja", wstecz: true }, tresc);
+}
+
+async function treningi(env: Env): Promise<Response> {
+  const r = await dane(env);
+  if (r instanceof Response) return r;
+  const { d, w } = r;
+  const srG = mean(w.tygodnie.map((t) => t.godz)), srM = mean(w.tygodnie.map((t) => t.wGore));
+  const lista = d.aktywnosci.slice().sort((a, b) => b.data.localeCompare(a.data)).map((a) => {
+    const naz = NAZWY[a.typ] ?? a.typ;
+    const gora = a.km ? `${liczba(a.km, 2)} km` : "";
+    const opis = [dm(a.data), `${a.czasMin} min`, a.wGore ? `${a.wGore} m w górę` : "", a.srHr ? `śr. HR ${a.srHr}` : ""].filter(Boolean).join(" · ");
+    const zle = w.limit && (a.maxHr ?? 0) > w.limit;
+    return `<div><div class="co"><b>${esc(naz)}${gora ? ` · ${gora}` : ""}</b><span title="${esc(a.nazwa)}">${esc(opis)}</span></div><span class="hr"${zle ? ' style="color:var(--bad)"' : ""}>${a.maxHr ?? "—"}</span></div>`;
+  }).join("");
+  const tresc = `
+<section class="card">
+  <div class="kafle" style="gap:12px"><div><span class="mono">Średnio / tydz.</span><div class="duzy" style="font-size:40px">${liczba(srG)}<small>h</small></div><span class="sub">cel ${w.c.tygGodz} h</span></div><div><span class="mono">W górę / tydz.</span><div class="duzy" style="font-size:40px">${Math.round(srM)}<small>m</small></div><span class="sub">cel ${w.c.tygPrzewM} m</span></div></div>
+  ${bars(w.tygodnie.map((t, i) => ({ l: t.etykieta, v: t.godz, wyr: i === 3, t: `${t.etykieta}: ${t.godz} h, ${t.wGore} m w górę, treningów ${t.n}` })), w.c.tygGodz, `cel ${w.c.tygGodz} h`, (v) => `${liczba(v)} h`, "Godziny treningu w ostatnich czterech tygodniach")}
+  <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));text-align:center" class="sub">${w.tygodnie.map((t) => `<span>${t.wGore} m</span>`).join("")}</div>
 </section>
-
-<article class="card">
-  <h2>Treningi, ostatnie 28 dni</h2>
-  <p class="sub">${w.limit ? `Na czerwono tętno maksymalne powyżej ${w.limit} · przekroczeń: <b class="${w.przekroczenia.length ? "hot" : ""}">${w.przekroczenia.length}</b>` : "Bez ustawionego limitu tętna"}${d.obcieteAkt ? " · pokazane pierwsze 100 aktywności" : ""}</p>
-  <div class="tw"><table><thead><tr><th>Data</th><th>Rodzaj</th><th>Min</th><th>km</th><th>W górę</th><th>Śr. HR</th><th>Max HR</th></tr></thead><tbody>${tabela}</tbody></table></div>
-</article>
-
-<details style="margin-top:12px"><summary>Jak liczona jest gotowość</summary><ul>
-  <li>Każda składowa to wartość z ostatnich 28 dni podzielona przez cel szczytowy (najwyżej 100%). Wynik to średnia ważona.</li>
-  <li>Cele bez ręcznego wpisu są wyliczane z biegu: tygodniowe przewyższenie ok. 60% przewyższenia trasy, najdłuższy wysiłek ok. 45% przewyższenia i do 6 h, podejście ok. 25%. To szacunek, popraw go w Ustawieniach.</li>
-  <li>Wydajność tlenowa: prędkość na uderzenie serca w płaskich biegach, ostatnie 14 dni wobec 14 wcześniejszych. Bez zmiany 50%, poprawa o 5% lub więcej 100%.</li>
-  <li>Dane: Garmin Connect, pobierane przy każdym otwarciu. Panel nie zastępuje lekarza ani trenera.</li>
-</ul></details>`;
-  return html("BIEGapka", body);
+<section class="card"><div style="display:flex;justify-content:space-between"><span class="mono">Aktywność</span><span class="mono">max HR</span></div><div class="lista">${lista || '<p class="sub">Brak aktywności w 28 dniach.</p>'}</div></section>
+${w.limit ? `<p class="sub" style="padding:0 4px">Na czerwono tętno powyżej limitu ${w.limit}.${d.obcieteAkt ? " Pokazane pierwsze 100 aktywności." : ""}</p>` : ""}`;
+  return strona(env, "BIEGapka · treningi", { nad: "Ostatnie 28 dni · Garmin", tytul: "Treningi", wstecz: true }, tresc);
 }
 
 // ---------- profil trasy (GPX) ----------
@@ -637,12 +785,12 @@ function profilSvg(p: Profil, pk: Punkt[]): string {
   const y = (e: number) => H - m.b - ((e - lo) / (hi - lo)) * (H - m.t - m.b);
   let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(`Profil trasy: ${p.km} km, ${p.wGore} m w górę`)}">`;
   const krokE = hi - lo > 1200 ? 500 : 200;
-  for (let e = Math.ceil(lo / krokE) * krokE; e <= hi; e += krokE) s += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(e)}" y2="${y(e)}" stroke="var(--grid)"/><text x="${m.l - 4}" y="${y(e) + 4}" text-anchor="end">${e}</text>`;
+  for (let e = Math.ceil(lo / krokE) * krokE; e <= hi; e += krokE) s += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(e)}" y2="${y(e)}" stroke="var(--line)"/><text x="${m.l - 4}" y="${y(e) + 4}" text-anchor="end">${e}</text>`;
   const krokK = p.km > 60 ? 20 : p.km > 25 ? 10 : 5;
   for (let k = 0; k <= p.km; k += krokK) s += `<text x="${x(k)}" y="${H - 6}" text-anchor="middle">${k} km</text>`;
   const pts = p.pkt.map(([k, e]) => `${x(k).toFixed(1)},${y(e).toFixed(1)}`).join(" ");
-  s += `<polygon points="${x(0).toFixed(1)},${y(lo)} ${pts} ${x(p.km).toFixed(1)},${y(lo)}" fill="var(--accent)" opacity=".18"/>`;
-  s += `<polyline points="${pts}" fill="none" stroke="var(--accent)" stroke-width="1.8"/>`;
+  s += `<polygon points="${x(0).toFixed(1)},${y(lo)} ${pts} ${x(p.km).toFixed(1)},${y(lo)}" fill="var(--bg)"/>`;
+  s += `<polyline points="${pts}" fill="none" stroke="var(--ink)" stroke-width="1.8"/>`;
   pk.filter((q) => q.km > 0 && q.km <= p.km + 0.5).forEach((q, i) => {
     const near = p.pkt.reduce((b, c) => (Math.abs(c[0] - q.km) < Math.abs(b[0] - q.km) ? c : b));
     const xx = x(Math.min(q.km, p.km)), yy = y(near[1]);
@@ -692,30 +840,30 @@ async function biegPage(request: Request, env: Env, zapisano = false): Promise<R
     return `<tr><td style="white-space:normal"><b>${i + 1}. ${esc(q.nazwa)}</b><br><span class="sub">${q.km} km${profil ? ` · ↑${seg.up} ↓${seg.down} m` : ""}</span></td><td>${q.limitMin != null ? `${hm(q.limitMin)}${u.godzinaStartu ? `<br><span class="sub">${zegar(u.godzinaStartu, q.limitMin)}</span>` : ""}${wym != null ? `<br><span class="sub">${tempo(wym)}/km</span>` : ""}` : "—"}</td><td>${prog != null ? hm(prog) : "—"}${zapas != null ? `<br><b class="${kl}">${zapas < 0 ? "−" : "+"}${hm(Math.abs(zapas))}</b>` : ""}</td></tr>`;
   }).join("");
 
-  const lista = (txt: string, rodzaj: string) => linie(txt).map((it) => `<label style="flex-direction:row;align-items:center;gap:10px"><input type="checkbox" name="p" value="${esc(it)}"${spak.has(it) ? " checked" : ""} style="width:22px;height:22px">${esc(it)}${rodzaj === "zal" ? ' <span class="sub">(zalecane)</span>' : ""}</label>`).join("");
+  const lista = (txt: string, rodzaj: string) => linie(txt).map((it) => `<label style="flex-direction:row;align-items:center;gap:10px"><input type="checkbox" name="p" value="${esc(it)}"${spak.has(it) ? " checked" : ""}>${esc(it)}${rodzaj === "zal" ? ' <span class="sub">(zalecane)</span>' : ""}</label>`).join("");
   const obow = linie(u.obowiazkoweTxt);
   const ileObow = obow.filter((x) => spak.has(x)).length;
 
   const body = `
-<h1>${esc(u.bieg)}</h1>
-<p class="lead">${u.dataStartu ? esc(u.dataStartu.split("-").reverse().join(".")) : ""}${u.godzinaStartu ? `, start ${esc(u.godzinaStartu)}` : ""} · ${u.dystansKm} km, ${u.przewyzszenieM} m w górę${u.limitH ? ` · limit ${u.limitH} h` : ""}</p>
-<nav><a href="/panel">← Panel</a><a href="/ustawienia">Ustawienia</a>${u.linkStrony ? `<a href="${esc(u.linkStrony)}" rel="noopener noreferrer" target="_blank">Strona biegu ↗</a>` : ""}${u.linkRegulamin ? `<a href="${esc(u.linkRegulamin)}" rel="noopener noreferrer" target="_blank">Regulamin ↗</a>` : ""}</nav>
+<section class="card"><span class="mono">${u.dataStartu ? esc(u.dataStartu.split("-").reverse().join(".")) : ""}${u.godzinaStartu ? ` · start ${esc(u.godzinaStartu)}` : ""}</span>
+<div class="sub" style="display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px"><span><b class="disp" style="font-size:24px;color:var(--ink)">${u.dystansKm}</b> km</span><span><b class="disp" style="font-size:24px;color:var(--ink)">${u.przewyzszenieM}</b> m w górę</span>${u.limitH ? `<span><b class="disp" style="font-size:24px;color:var(--ink)">${liczba(u.limitH, u.limitH % 1 ? 1 : 0)}</b> h limit</span>` : ""}</div>
+<nav class="linki">${u.linkStrony ? `<a href="${esc(u.linkStrony)}" rel="noopener noreferrer" target="_blank">Strona biegu ↗</a>` : ""}${u.linkRegulamin ? `<a href="${esc(u.linkRegulamin)}" rel="noopener noreferrer" target="_blank">Regulamin ↗</a>` : ""}<a href="/ustawienia">Ustawienia</a></nav></section>
 ${zapisano ? '<p class="note">Zapisano listę.</p>' : ""}
-<article class="card"><h2>Profil trasy</h2>
+<article class="card"><span class="mono">Profil trasy</span>
 ${profil ? `<p class="sub">Z pliku GPX „${esc(profil.nazwa)}”: ${profil.km} km, ${profil.wGore} m w górę, ${profil.wDol} m w dół, od ${profil.min} do ${profil.max} m n.p.m. Czerwone kropki to punkty z limitem.</p>${profilSvg(profil, meta)}` : '<p class="sub">Brak profilu. Wgraj plik GPX trasy w <a href="/ustawienia">Ustawieniach</a>.</p>'}
 </article>
-<article class="card" style="margin-top:12px"><h2>Punkty i limity</h2>
+<article class="card"><span class="mono">Punkty i limity</span>
 ${meta.length ? `<p class="sub">Limit liczony od startu; pod nim godzina zamknięcia punktu i średnie tempo od startu potrzebne, żeby zdążyć. Prognoza i zapas to <b>szacunek</b>: ${tempoBaz != null ? `Twoje średnie tempo z biegów w ostatnich 28 dniach (${tempo(tempoBaz)}/km) × 1,25 na teren, liczone na km-wysiłku (km + metry w górę / 100)` : "brak biegów z Garmina do prognozy"}. Nie uwzględnia zbiegów technicznych, pogody ani postojów.</p>
 <div class="tw"><table><thead><tr><th>Punkt</th><th>Limit<br>godzina · tempo</th><th>Prognoza<br>zapas</th></tr></thead><tbody>${wiersze}</tbody></table></div>` : '<p class="sub">Dodaj punkty i limity w <a href="/ustawienia">Ustawieniach</a>.</p>'}
 </article>
-<form method="post" action="/bieg/lista" class="card" style="margin-top:12px">
+<form method="post" action="/bieg/lista" class="card">
   <input type="hidden" name="csrf" value="${token}">
-  <h2>Wyposażenie</h2>
+  <span class="mono">Wyposażenie</span>
   ${obow.length ? `<p class="sub">Obowiązkowe spakowane: <b class="${ileObow === obow.length ? "ok" : "warn"}">${ileObow} z ${obow.length}</b>. Brak rzeczy obowiązkowej zwykle oznacza karę albo dyskwalifikację.</p>` : '<p class="sub">Dodaj listę w <a href="/ustawienia">Ustawieniach</a>.</p>'}
   ${lista(u.obowiazkoweTxt, "obow")}${lista(u.zalecaneTxt, "zal")}
   ${obow.length || linie(u.zalecaneTxt).length ? '<button type="submit">Zapisz listę</button>' : ""}
 </form>`;
-  return html(`BIEGapka · ${u.bieg}`, body);
+  return strona(env, `BIEGapka · ${u.bieg}`, { nad: u.miejsce || "Bieg docelowy", tytul: u.bieg, wstecz: true }, body);
 }
 
 async function savePacking(request: Request, env: Env): Promise<Response> {
@@ -731,7 +879,7 @@ async function savePacking(request: Request, env: Env): Promise<Response> {
 // ---------- strona startowa i routing ----------
 
 function start(): Response {
-  return html("BIEGapka", `<h1>BIEGapka</h1><p class="lead">Prywatny panel treningowy z danych Garmina.</p><p><a href="/logowanie">Zaloguj się</a></p>`);
+  return prostaStrona("BIEGapka", "BIEGapka", `<section class="card"><span class="disp" style="font-weight:600;font-size:26px;line-height:1.1">Panel treningowy z danych Garmina.</span><a href="/logowanie" style="display:block;background:var(--ink);color:var(--cream);padding:14px 16px;text-decoration:none;font-weight:600;text-align:center">Zaloguj się</a></section>`);
 }
 
 /** Obsługuje ścieżki strony www. Zwraca null dla innych ścieżek. */
@@ -740,10 +888,14 @@ export async function webHandler(request: Request, env: Env): Promise<Response |
   const m = request.method;
   if (pathname === "/logowanie" && (m === "GET" || m === "POST")) return login(request, env);
   if (pathname === "/wyloguj" && m === "GET") return logout(request, env);
-  if (!["/panel", "/ustawienia", "/ustawienia/gpx", "/bieg", "/bieg/lista", "/start"].includes(pathname)) return null;
+  if (!["/panel", "/regeneracja", "/treningi", "/tlo", "/ustawienia", "/ustawienia/gpx", "/ustawienia/zdjecie", "/bieg", "/bieg/lista", "/start"].includes(pathname)) return null;
   if (pathname === "/start") return start();
   if (!(await sessionLogin(request, env))) return redirect("/start");
   if (pathname === "/panel" && m === "GET") return panel(env);
+  if (pathname === "/regeneracja" && m === "GET") return regeneracja(env);
+  if (pathname === "/treningi" && m === "GET") return treningi(env);
+  if (pathname === "/tlo" && m === "GET") return tlo(env);
+  if (pathname === "/ustawienia/zdjecie" && m === "POST") return saveZdjecie(request, env);
   if (pathname === "/ustawienia" && m === "GET") return settingsPage(request, env);
   if (pathname === "/ustawienia" && m === "POST") return saveSettings(request, env);
   if (pathname === "/ustawienia/gpx" && m === "POST") return saveGpx(request, env);
