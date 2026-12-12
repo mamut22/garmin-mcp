@@ -612,7 +612,8 @@ async function dane(env: Env): Promise<{ u: Ustawienia; dzis: string; d: Awaited
   } catch (err) {
     const msg = err instanceof GarminError ? err.message : String((err as Error)?.message ?? err);
     const klucz = err instanceof GarminError && (err.status === 401 || err.status === 403 || /token|key/i.test(msg));
-    return strona(env, "BIEGapka", { nad: "Garmin nie odpowiada", tytul: "BIEGapka" }, `<div class="card"><p>Nie udało się pobrać danych z Garmina: ${esc(msg)}</p>${klucz ? "<p class=\"sub\">Najczęstsza przyczyna: klucz Garmina wygasł albo został usunięty. Utwórz nowy w Garmin Connect (Ustawienia → Personal API Key) i wpisz go w Cloudflare jako sekret <b>GARMIN_API_KEY</b> (Settings → Variables and secrets, nie w sekcji Builds), potem Deploy.</p>" : ""}<nav class="linki"><a href="/panel">Spróbuj ponownie</a></nav></div>`, 502);
+    const chwilowo = err instanceof GarminError && [429, 500, 502, 503, 504].includes(err.status);
+    return strona(env, "BIEGapka", { nad: "Garmin nie odpowiada", tytul: u.imie, logo: true }, `<div class="card">${chwilowo ? "<p><b>Serwery Garmina chwilowo nie odpowiadają.</b> To po ich stronie, Twoje dane są bezpieczne. Spróbuj za minutę lub dwie.</p>" : ""}<p class="${chwilowo ? "sub" : ""}">${chwilowo ? "Szczegóły: " : "Nie udało się pobrać danych z Garmina: "}${esc(msg)}</p>${klucz ? "<p class=\"sub\">Najczęstsza przyczyna: klucz Garmina wygasł albo został usunięty. Utwórz nowy w Garmin Connect (Ustawienia → Personal API Key) i wpisz go w Cloudflare jako sekret <b>GARMIN_API_KEY</b> (Settings → Variables and secrets, nie w sekcji Builds), potem Deploy.</p>" : ""}<nav class="linki"><a href="/panel">Spróbuj ponownie</a></nav></div>`, 502);
   }
 }
 

@@ -66,6 +66,12 @@ export async function garminGet(env: Env, path: string, query: Query = {}): Prom
     token = await bearerToken(env, true);
     res = await fetch(url, { headers: { Accept: "application/json", Authorization: `Bearer ${token}` } });
   }
+  // Chwilowe przeciążenie Garmina (502/503/504, 429): dwie kolejne próby z krótką przerwą.
+  for (const czekaj of [800, 2000]) {
+    if (![429, 502, 503, 504].includes(res.status)) break;
+    await new Promise((r) => setTimeout(r, czekaj));
+    res = await fetch(url, { headers: { Accept: "application/json", Authorization: `Bearer ${token}` } });
+  }
   if (!res.ok) {
     const body = (await res.text()).slice(0, 300);
     throw new GarminError(res.status, `Garmin API ${res.status} for ${url.pathname}: ${body}`);
