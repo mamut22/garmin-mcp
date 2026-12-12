@@ -5,6 +5,7 @@ import type { Env } from "./env";
 import { allowedLogin } from "./env";
 import { garminGet, GarminError } from "./garmin";
 import { czytajSkrzynke, dodajWiadomosc, MAX_DLUGOSC } from "./trener";
+import { dodajReczny, usunReczny, wszystkiePomiary, type Pomiar } from "./waga";
 
 const SESSION_COOKIE = "__Host-biegapka_sesja";
 const SESSION_TTL_S = 30 * 24 * 3600;
@@ -221,12 +222,17 @@ interface Ustawienia {
   zalecaneTxt: string;
   miejsce: string; // np. „Pieniny · Szczawnica”
   zdjecie: string; // znacznik wersji wgranego zdjęcia tła, pusty = brak
+  // Trener i waga
+  zasady: string; // osobiste zasady dla trenera (zdrowie, granice, cele), czyta je agent
+  wagaPokaz: boolean; // kafelek wagi na panelu
+  wagaCel: number | null; // kg, puste = bez celu
 }
 
 const DOMYSLNE: Ustawienia = {
   imie: "", bieg: "", dataStartu: "", dystansKm: 0, przewyzszenieM: 0, limitHr: null, rhrProg: null,
   tygGodz: null, tygPrzewM: null, najdlGodz: null, najdlPrzewM: null, strefa: "Europe/Warsaw",
   linkStrony: "", linkRegulamin: "", godzinaStartu: "", limitH: null, punktyTxt: "", obowiazkoweTxt: "", zalecaneTxt: "", miejsce: "", zdjecie: "",
+  zasady: "", wagaPokaz: false, wagaCel: null,
 };
 const ZDJECIE_KEY = "biegapka:zdjecie";
 const PROFIL_KEY = "biegapka:profil";
@@ -319,6 +325,14 @@ ${saved ? '<p class="note">Zapisano. <a href="/panel">Przejdź do panelu</a></p>
     <label>Wyposażenie obowiązkowe (jedna rzecz w linii)<textarea name="obowiazkoweTxt" rows="6">${esc(u.obowiazkoweTxt)}</textarea></label>
     <label>Wyposażenie zalecane (jedna rzecz w linii)<textarea name="zalecaneTxt" rows="5">${esc(u.zalecaneTxt)}</textarea></label>
   </details>
+  <details${u.zasady ? "" : " open"}><summary>Zasady dla trenera</summary>
+    <label>Twoje zasady: zdrowie, granice od lekarza, na co trener ma uważać, jak ma do Ciebie pisać. Trener czyta je przed każdą odpowiedzią i przed planem.<textarea name="zasady" rows="12" maxlength="4000" placeholder="Np. Limit tętna od lekarza: 150. Po bólu kolana bez zbiegów. Pisz krótko.">${esc(u.zasady)}</textarea></label>
+  </details>
+  <details${u.wagaPokaz ? " open" : ""}><summary>Waga</summary>
+    <label style="flex-direction:row;align-items:center;gap:10px"><input type="checkbox" name="wagaPokaz" value="1"${u.wagaPokaz ? " checked" : ""}>Pokazuj wagę na panelu i w raportach trenera</label>
+    <label>Cel (kg), opcjonalnie<input name="wagaCel" inputmode="decimal" value="${v(u.wagaCel)}"></label>
+    <p class="sub">Pomiary z wagi Garmin albo wpisane w Garmin Connect pojawiają się same. Możesz też wpisywać wagę tutaj: <a href="/waga">Waga</a>.</p>
+  </details>
   <button type="submit">Zapisz</button>
 </form>
 <form method="post" action="/ustawienia/gpx" enctype="multipart/form-data" class="card">
@@ -391,6 +405,9 @@ async function saveSettings(request: Request, env: Env): Promise<Response> {
     obowiazkoweTxt: text(f.get("obowiazkoweTxt"), 3000),
     zalecaneTxt: text(f.get("zalecaneTxt"), 3000),
     miejsce: text(f.get("miejsce"), 60),
+    zasady: text(f.get("zasady"), 4000),
+    wagaPokaz: f.get("wagaPokaz") === "1",
+    wagaCel: num(f.get("wagaCel"), 30, 250),
   };
   const braki: string[] = [];
   if (!u.bieg) braki.push("bieg docelowy");
@@ -399,6 +416,7 @@ async function saveSettings(request: Request, env: Env): Promise<Response> {
   if (f.get("przewyzszenieM") && num(f.get("przewyzszenieM"), 0, 30000) == null) braki.push("przewyższenie (liczba metrów)");
   if (String(f.get("limitHr") ?? "").trim() && u.limitHr == null) braki.push("limit tętna (80–230)");
   if (String(f.get("rhrProg") ?? "").trim() && u.rhrProg == null) braki.push("próg RHR (30–120)");
+  if (String(f.get("wagaCel") ?? "").trim() && u.wagaCel == null) braki.push("cel wagi (30–250 kg)");
   if ((text(f.get("linkStrony"), 500) && !u.linkStrony) || (text(f.get("linkRegulamin"), 500) && !u.linkRegulamin)) braki.push("linki muszą zaczynać się od https://");
   const zlePunkty = punkty(u.punktyTxt).bledne;
   if (zlePunkty.length) braki.push(`punkty (linie: ${zlePunkty.join(", ")}) w formacie „Nazwa; km; h:mm”`);
@@ -667,6 +685,8 @@ async function panel(env: Env): Promise<Response> {
 
 ${w.limit ? `<a class="card" href="/treningi" style="flex-direction:row;justify-content:space-between;align-items:center"><span style="display:flex;flex-direction:column;gap:2px"><span class="mono">Limit tętna ${w.limit} · 28 dni</span><span>najwyżej ${maxHr} bpm</span></span><span class="duzy" style="font-size:34px${w.przekroczenia.length ? ";color:var(--bad)" : ""}">${w.przekroczenia.length}×</span></a>` : `<a class="card" href="/treningi"><span class="mono">Treningi · 28 dni</span><span>${d.aktywnosci.length} aktywności</span></a>`}
 
+${u.wagaPokaz ? await kafelWagi(env, u, dzis) : ""}
+
 ${await kafelTrenera(env)}
 
 <a class="card" href="/bieg">
@@ -720,6 +740,69 @@ async function dzisStrona(env: Env): Promise<Response> {
 }
 
 const kiedyPl = (iso: string) => new Intl.DateTimeFormat("pl-PL", { timeZone: "Europe/Warsaw", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
+
+// ---------- waga ----------
+
+function statyWagi(p: Pomiar[], dzis: string) {
+  const ost = p[p.length - 1] ?? null;
+  const sr = (od: number, dok: number) => mean(p.filter((x) => x.data >= plus(dzis, od) && x.data <= plus(dzis, dok)).map((x) => x.kg));
+  const sr7 = sr(-6, 0);
+  const wczesniej = sr(-34, -21);
+  const zmiana = Number.isFinite(sr7) && Number.isFinite(wczesniej) ? sr7 - wczesniej : null;
+  return { ost, sr7: Number.isFinite(sr7) ? sr7 : null, zmiana };
+}
+const plusMinus = (x: number) => `${x > 0 ? "+" : x < 0 ? "−" : "±"}${liczba(Math.abs(x))}`;
+
+async function kafelWagi(env: Env, u: Ustawienia, dzis: string): Promise<string> {
+  const p = await wszystkiePomiary(env, plus(dzis, -89), dzis);
+  const s = statyWagi(p, dzis);
+  return `<a class="card" href="/waga" style="flex-direction:row;justify-content:space-between;align-items:center;gap:12px">
+  <span style="display:flex;flex-direction:column;gap:2px"><span class="mono">Waga${s.ost ? ` · ${dm(s.ost.data)}` : ""}</span><span class="sub">${s.sr7 != null ? `średnio 7 dni ${liczba(s.sr7)} kg` : "brak pomiaru w tym tygodniu"}${s.zmiana != null ? ` · ${plusMinus(s.zmiana)} kg w 4 tyg.` : ""}${u.wagaCel ? ` · cel ${liczba(u.wagaCel, u.wagaCel % 1 ? 1 : 0)}` : ""}</span></span>
+  <span class="duzy" style="font-size:34px">${s.ost ? `${liczba(s.ost.kg)}<small>kg</small>` : "wpisz →"}</span>
+</a>`;
+}
+
+async function wagaStrona(request: Request, env: Env, info = ""): Promise<Response> {
+  const u = await readSettings(env);
+  const dzis = dzisW(u.strefa);
+  const p = await wszystkiePomiary(env, plus(dzis, -89), dzis);
+  const s = statyWagi(p, dzis);
+  const token = await csrfFor(request);
+  const mapa = new Map(p.map((x) => [x.data, x.kg]));
+  const dni = Array.from({ length: 90 }, (_, i) => plus(dzis, i - 89));
+  const pierwszy = p.length ? dni.indexOf(p[0].data) : 0;
+  const wykres = p.length >= 2
+    ? line(dni.slice(Math.max(0, pierwszy)).map((d) => ({ d, v: mapa.get(d) ?? null })), { prog: u.wagaCel, progL: u.wagaCel ? `cel ${liczba(u.wagaCel, u.wagaCel % 1 ? 1 : 0)} kg` : "", aria: "Waga w ostatnich 90 dniach", jedn: "kg" })
+    : '<p class="sub">Wykres pojawi się po dwóch pomiarach.</p>';
+  const lista = [...p].reverse().slice(0, 20).map((x) => `<div><div class="co"><b>${liczba(x.kg)} kg</b><span>${dm(x.data)} · ${x.zrodlo === "garmin" ? "Garmin" : "wpisane ręcznie"}</span></div>${x.zrodlo === "recznie" ? `<form method="post" action="/waga" style="margin:0"><input type="hidden" name="csrf" value="${token}"><input type="hidden" name="usun" value="${esc(x.data)}"><button type="submit" class="drugi" style="padding:8px 10px;font-size:13px">Usuń</button></form>` : ""}</div>`).join("");
+  const tresc = `${info ? `<p class="note">${esc(info)}</p>` : ""}
+<section class="card"><div style="display:flex;justify-content:space-between;align-items:flex-end;gap:8px"><div><span class="mono">Ostatni pomiar</span><div class="duzy" style="font-size:44px">${s.ost ? liczba(s.ost.kg) : "—"}<small>kg</small></div></div><span class="sub" style="text-align:right">${s.sr7 != null ? `średnio 7 dni ${liczba(s.sr7)}` : ""}${s.zmiana != null ? `<br>${plusMinus(s.zmiana)} kg w 4 tygodnie` : ""}</span></div>
+${wykres}</section>
+<form method="post" action="/waga" class="card">
+  <input type="hidden" name="csrf" value="${token}">
+  <span class="mono">Wpisz pomiar</span>
+  <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px"><label style="min-width:0">Data<input name="data" type="date" required value="${dzis}" max="${dzis}" style="width:100%;min-width:0"></label><label style="min-width:0">Waga (kg)<input name="kg" inputmode="decimal" required placeholder="np. 88,4" style="width:100%;min-width:0"></label></div>
+  <button type="submit">Zapisz</button>
+  <p class="sub">Najlepiej rano, po toalecie, przed jedzeniem: wtedy pomiary da się porównywać. Liczy się trend z tygodnia, nie pojedynczy dzień.</p>
+</form>
+${lista ? `<section class="card"><span class="mono">Ostatnie pomiary</span><div class="lista">${lista}</div></section>` : ""}
+${u.wagaPokaz ? "" : '<p class="sub" style="padding:0 4px">Kafelek wagi na panelu jest wyłączony. Włączysz go w <a href="/ustawienia">Ustawieniach</a>.</p>'}`;
+  return strona(env, "BIEGapka · waga", { nad: "Ostatnie 90 dni · Garmin i wpisy", tytul: "Waga", wstecz: true }, tresc);
+}
+
+async function zapiszWage(request: Request, env: Env): Promise<Response> {
+  const f = await request.formData();
+  if (String(f.get("csrf") ?? "") !== (await csrfFor(request))) return html("Błąd", '<p>Formularz wygasł. <a href="/waga">Spróbuj ponownie</a>.</p>', 400);
+  const usun = text(f.get("usun"), 10);
+  if (/^\d{4}-\d{2}-\d{2}$/.test(usun)) { await usunReczny(env, usun); return redirect("/waga"); }
+  const data = text(f.get("data"), 10);
+  const kg = num(f.get("kg"), 30, 250);
+  const dzis = dzisW((await readSettings(env)).strefa);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(data) || data > dzis) return wagaStrona(request, env, "Podaj datę z przeszłości albo dzisiejszą.");
+  if (kg == null) return wagaStrona(request, env, "Podaj wagę w kilogramach, np. 88,4.");
+  await dodajReczny(env, data, kg);
+  return redirect("/waga");
+}
 
 async function kafelTrenera(env: Env): Promise<string> {
   const lista = await czytajSkrzynke(env);
@@ -979,7 +1062,7 @@ export async function webHandler(request: Request, env: Env): Promise<Response |
   const m = request.method;
   if (pathname === "/logowanie" && (m === "GET" || m === "POST")) return login(request, env);
   if (pathname === "/wyloguj" && m === "GET") return logout(request, env);
-  if (!["/panel", "/dzis", "/trener", "/regeneracja", "/treningi", "/tlo", "/ustawienia", "/ustawienia/gpx", "/ustawienia/zdjecie", "/bieg", "/bieg/lista", "/start"].includes(pathname)) return null;
+  if (!["/panel", "/dzis", "/trener", "/regeneracja", "/treningi", "/waga", "/tlo", "/ustawienia", "/ustawienia/gpx", "/ustawienia/zdjecie", "/bieg", "/bieg/lista", "/start"].includes(pathname)) return null;
   if (pathname === "/start") return start();
   if (!(await sessionLogin(request, env))) return redirect("/start");
   if (pathname === "/panel" && m === "GET") return panel(env);
@@ -988,6 +1071,8 @@ export async function webHandler(request: Request, env: Env): Promise<Response |
   if (pathname === "/trener" && m === "GET") return trenerStrona(request, env, new URL(request.url).searchParams.get("wyslano") ? "Wysłano. Trener odpowie w ciągu godziny." : "");
   if (pathname === "/trener" && m === "POST") return wyslijDoTrenera(request, env);
   if (pathname === "/treningi" && m === "GET") return treningi(env);
+  if (pathname === "/waga" && m === "GET") return wagaStrona(request, env);
+  if (pathname === "/waga" && m === "POST") return zapiszWage(request, env);
   if (pathname === "/tlo" && m === "GET") return tlo(env);
   if (pathname === "/ustawienia/zdjecie" && m === "POST") return saveZdjecie(request, env);
   if (pathname === "/ustawienia" && m === "GET") return settingsPage(request, env);

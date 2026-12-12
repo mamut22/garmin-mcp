@@ -6,6 +6,7 @@ import { allowedLogin } from "./env";
 import { garminGet, GarminError, type Query } from "./garmin";
 import { chunkRange, daySpan, MAX_CHUNK_DAYS, MAX_RANGE_DAYS, mergeChunks } from "./ranges";
 import { czytajSkrzynke, odpowiedz } from "./trener";
+import { wszystkiePomiary } from "./waga";
 
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD");
 const range = {
@@ -150,15 +151,21 @@ function buildServer(env: Env): McpServer {
   server.registerTool(
     "get_trener_wiadomosci",
     {
-      description: "BIEGapka: pytania i uwagi do trenera wpisane na stronie www, z odpowiedziami (jeśli są), oraz ustawienia biegacza (bieg docelowy, data, limit tętna, progi). Wiadomości bez pola odpowiedz czekają na odpowiedź.",
+      description: "BIEGapka: pytania i uwagi do trenera wpisane na stronie www, z odpowiedziami (jeśli są), ustawienia biegacza (bieg docelowy, data, limit tętna, progi), jego osobiste zasady dla trenera (ustawienia.zasady) oraz waga z 90 dni (Garmin i wpisy ręczne), jeśli biegacz włączył wagę. Wiadomości bez pola odpowiedz czekają na odpowiedź.",
       inputSchema: { tylkoBezOdpowiedzi: z.boolean().default(false).describe("true = tylko wiadomości bez odpowiedzi") },
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
     (async (args: { tylkoBezOdpowiedzi?: boolean }) => {
       const lista = await czytajSkrzynke(env);
-      const ustawienia = await env.OAUTH_KV.get("biegapka:ustawienia", "json");
+      const ustawienia = await env.OAUTH_KV.get<{ wagaPokaz?: boolean; strefa?: string }>("biegapka:ustawienia", "json");
       const wiadomosci = args.tylkoBezOdpowiedzi ? lista.filter((w) => !w.odpowiedz) : lista;
-      return { content: [{ type: "text" as const, text: JSON.stringify({ ustawienia, wiadomosci }, null, 1) }] };
+      let waga: unknown = "wyłączona przez biegacza: nie komentuj wagi";
+      if (ustawienia?.wagaPokaz) {
+        const dzis = new Intl.DateTimeFormat("en-CA", { timeZone: ustawienia.strefa || "Europe/Warsaw" }).format(new Date());
+        const od = new Date(Date.parse(`${dzis}T12:00:00Z`) - 89 * 864e5).toISOString().slice(0, 10);
+        waga = await wszystkiePomiary(env, od, dzis);
+      }
+      return { content: [{ type: "text" as const, text: JSON.stringify({ ustawienia, waga, wiadomosci }, null, 1) }] };
     }) as never,
   );
   server.registerTool(
