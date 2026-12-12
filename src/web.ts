@@ -74,7 +74,7 @@ th,td{text-align:right;padding:6px 8px;border-bottom:1px solid var(--line);white
 .hot{color:var(--bad);font-weight:600}
 nav{display:flex;gap:16px;flex-wrap:wrap;margin:8px 0 16px}a{color:var(--accent)}
 form{display:flex;flex-direction:column;gap:12px}label{display:flex;flex-direction:column;gap:4px;font-size:14px}
-input{font:inherit;padding:10px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+input,textarea{font:inherit;padding:10px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
 button{font:inherit;background:var(--accent);color:#fff;border:0;border-radius:8px;padding:12px 16px;cursor:pointer}
 details summary{cursor:pointer;color:var(--muted)}details li{color:var(--muted);font-size:13px}
 .note{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--warn);border-radius:8px;padding:12px}
@@ -155,12 +155,23 @@ interface Ustawienia {
   najdlGodz: number | null;
   najdlPrzewM: number | null;
   strefa: string;
+  // Szczegóły biegu
+  linkStrony: string;
+  linkRegulamin: string;
+  godzinaStartu: string; // HH:MM
+  limitH: number | null; // limit całkowity w godzinach
+  punktyTxt: string; // linie: „Nazwa; km; limit od startu h:mm” (limit opcjonalny)
+  obowiazkoweTxt: string; // jedna rzecz w linii
+  zalecaneTxt: string;
 }
 
 const DOMYSLNE: Ustawienia = {
   imie: "", bieg: "", dataStartu: "", dystansKm: 0, przewyzszenieM: 0, limitHr: null, rhrProg: null,
   tygGodz: null, tygPrzewM: null, najdlGodz: null, najdlPrzewM: null, strefa: "Europe/Warsaw",
+  linkStrony: "", linkRegulamin: "", godzinaStartu: "", limitH: null, punktyTxt: "", obowiazkoweTxt: "", zalecaneTxt: "",
 };
+const PROFIL_KEY = "biegapka:profil";
+const SPAKOWANE_KEY = "biegapka:spakowane";
 
 async function readSettings(env: Env): Promise<Ustawienia> {
   const s = await env.OAUTH_KV.get<Partial<Ustawienia>>(SETTINGS_KEY, "json");
@@ -195,6 +206,22 @@ const num = (v: unknown, min: number, max: number): number | null => {
   return Number.isFinite(n) && n >= min && n <= max ? n : null;
 };
 const text = (v: unknown, max: number) => String(v ?? "").trim().slice(0, max);
+const link = (v: unknown) => { const t = text(v, 500); return /^https:\/\/[^\s"<>]+$/.test(t) ? t : ""; };
+const linie = (t: string) => t.split(/\r?\n/).map((x) => x.trim()).filter(Boolean);
+
+interface Punkt { nazwa: string; km: number; limitMin: number | null }
+/** „Nazwa; km; h:mm” w każdej linii. Zwraca punkty posortowane po km i numery błędnych linii. */
+function punkty(t: string): { lista: Punkt[]; bledne: number[] } {
+  const lista: Punkt[] = [], bledne: number[] = [];
+  linie(t).forEach((l, i) => {
+    const [n, k, lim] = l.split(";").map((x) => x.trim());
+    const km = k ? Number(k.replace(",", ".")) : NaN;
+    const m = String(lim ?? "").match(/^(\d{1,3}):([0-5]\d)$/);
+    if (!n || !Number.isFinite(km) || km < 0 || (lim && !m)) { bledne.push(i + 1); return; }
+    lista.push({ nazwa: n.slice(0, 60), km, limitMin: m ? Number(m[1]) * 60 + Number(m[2]) : null });
+  });
+  return { lista: lista.sort((a, b) => a.km - b.km), bledne };
+}
 
 async function csrfFor(request: Request): Promise<string> {
   return (await sha256(`csrf:${readCookie(request, SESSION_COOKIE) ?? ""}`)).slice(0, 32);
@@ -203,6 +230,7 @@ async function csrfFor(request: Request): Promise<string> {
 async function settingsPage(request: Request, env: Env, saved = false, blad = "", wpisane?: Ustawienia): Promise<Response> {
   const u = wpisane ?? (await readSettings(env));
   const c = cele(u);
+  const profil = await env.OAUTH_KV.get<Profil>(PROFIL_KEY, "json");
   const token = await csrfFor(request);
   const v = (x: unknown) => (x == null || x === 0 || x === "" ? "" : esc(x));
   return html("BIEGapka · ustawienia", `
@@ -224,7 +252,23 @@ ${saved ? '<p class="note">Zapisano. <a href="/panel">Przejdź do panelu</a></p>
     <label>Najdłuższy wysiłek, godziny (teraz: ${c.najdlGodz})<input name="najdlGodz" inputmode="decimal" value="${v(u.najdlGodz)}"></label>
     <label>Najdłuższy wysiłek, m w górę (teraz: ${c.najdlPrzewM})<input name="najdlPrzewM" inputmode="numeric" value="${v(u.najdlPrzewM)}"></label>
   </details>
+  <details${u.punktyTxt || u.obowiazkoweTxt ? "" : " open"}><summary>Szczegóły biegu (strona, limity, wyposażenie)</summary>
+    <label>Strona biegu (https://…)<input name="linkStrony" inputmode="url" value="${v(u.linkStrony)}"></label>
+    <label>Regulamin (https://…)<input name="linkRegulamin" inputmode="url" value="${v(u.linkRegulamin)}"></label>
+    <label>Godzina startu<input name="godzinaStartu" type="time" value="${v(u.godzinaStartu)}"></label>
+    <label>Limit całkowity (godziny)<input name="limitH" inputmode="decimal" value="${v(u.limitH)}"></label>
+    <label>Punkty i limity: jedna linia na punkt, „Nazwa; km; limit od startu h:mm”. Limit można pominąć.<textarea name="punktyTxt" rows="8" placeholder="Dom Śląski; 7,5&#10;Koniec I pętli; 20; 3:00&#10;Meta; 39,5; 7:00">${esc(u.punktyTxt)}</textarea></label>
+    <label>Wyposażenie obowiązkowe (jedna rzecz w linii)<textarea name="obowiazkoweTxt" rows="6">${esc(u.obowiazkoweTxt)}</textarea></label>
+    <label>Wyposażenie zalecane (jedna rzecz w linii)<textarea name="zalecaneTxt" rows="5">${esc(u.zalecaneTxt)}</textarea></label>
+  </details>
   <button type="submit">Zapisz</button>
+</form>
+<form method="post" action="/ustawienia/gpx" enctype="multipart/form-data" class="card" style="margin-top:12px">
+  <input type="hidden" name="csrf" value="${token}">
+  <h2>Profil trasy (plik GPX)</h2>
+  <p class="sub">${profil ? `Wgrany: ${esc(profil.nazwa)}, ${profil.km} km, ${profil.wGore} m w górę. Nowy plik zastąpi obecny.` : "Pobierz plik GPX ze strony biegu i wgraj go tutaj."}</p>
+  <input type="file" name="gpx" accept=".gpx,application/gpx+xml,application/xml,text/xml" required>
+  <button type="submit">Wgraj GPX</button>
 </form>`);
 }
 
@@ -245,6 +289,13 @@ async function saveSettings(request: Request, env: Env): Promise<Response> {
     tygPrzewM: num(f.get("tygPrzewM"), 0, 20000),
     najdlGodz: num(f.get("najdlGodz"), 0.5, 30),
     najdlPrzewM: num(f.get("najdlPrzewM"), 0, 10000),
+    linkStrony: link(f.get("linkStrony")),
+    linkRegulamin: link(f.get("linkRegulamin")),
+    godzinaStartu: /^\d{2}:\d{2}$/.test(text(f.get("godzinaStartu"), 5)) ? text(f.get("godzinaStartu"), 5) : "",
+    limitH: num(f.get("limitH"), 0.5, 400),
+    punktyTxt: text(f.get("punktyTxt"), 4000),
+    obowiazkoweTxt: text(f.get("obowiazkoweTxt"), 3000),
+    zalecaneTxt: text(f.get("zalecaneTxt"), 3000),
   };
   const braki: string[] = [];
   if (!u.bieg) braki.push("bieg docelowy");
@@ -253,6 +304,9 @@ async function saveSettings(request: Request, env: Env): Promise<Response> {
   if (f.get("przewyzszenieM") && num(f.get("przewyzszenieM"), 0, 30000) == null) braki.push("przewyższenie (liczba metrów)");
   if (String(f.get("limitHr") ?? "").trim() && u.limitHr == null) braki.push("limit tętna (80–230)");
   if (String(f.get("rhrProg") ?? "").trim() && u.rhrProg == null) braki.push("próg RHR (30–120)");
+  if ((text(f.get("linkStrony"), 500) && !u.linkStrony) || (text(f.get("linkRegulamin"), 500) && !u.linkRegulamin)) braki.push("linki muszą zaczynać się od https://");
+  const zlePunkty = punkty(u.punktyTxt).bledne;
+  if (zlePunkty.length) braki.push(`punkty (linie: ${zlePunkty.join(", ")}) w formacie „Nazwa; km; h:mm”`);
   if (braki.length) return settingsPage(request, env, false, `Popraw: ${braki.join(", ")}.`, u);
   await env.OAUTH_KV.put(SETTINGS_KEY, JSON.stringify(u));
   return settingsPage(request, env, true);
@@ -459,7 +513,7 @@ async function panel(env: Env): Promise<Response> {
   const body = `
 <h1>${esc(u.imie ? `BIEGapka · ${u.imie}` : "BIEGapka")}</h1>
 <p class="lead">${esc(u.bieg)} (${u.dystansKm} km, ${u.przewyzszenieM} m w górę) · faza: <b>${esc(w.faza)}</b>${w.dniDo != null && w.dniDo >= 0 ? ` · do startu: <b>${w.dniDo} dni</b>` : ""}</p>
-<nav><a href="/ustawienia">Ustawienia</a><a href="/panel">Odśwież</a><a href="/wyloguj">Wyloguj</a></nav>
+<nav><a href="/bieg">Bieg: trasa, limity, wyposażenie</a><a href="/ustawienia">Ustawienia</a><a href="/panel">Odśwież</a><a href="/wyloguj">Wyloguj</a></nav>
 
 <section class="grid">
   <article class="card">
@@ -511,6 +565,169 @@ async function panel(env: Env): Promise<Response> {
   return html("BIEGapka", body);
 }
 
+// ---------- profil trasy (GPX) ----------
+
+interface Profil { nazwa: string; km: number; wGore: number; wDol: number; min: number; max: number; pkt: [number, number][] }
+
+function haversine(a: [number, number], b: [number, number]): number {
+  const R = 6371000, r = Math.PI / 180;
+  const dLat = (b[0] - a[0]) * r, dLon = (b[1] - a[1]) * r;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a[0] * r) * Math.cos(b[0] * r) * Math.sin(dLon / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+
+/** Suma podejść i zejść z progiem 5 m, żeby szum wysokości nie zawyżał wyniku. */
+function podejscia(ele: number[]): { up: number; down: number } {
+  let up = 0, down = 0, ref = ele[0];
+  for (const e of ele) {
+    if (e - ref >= 5) { up += e - ref; ref = e; } else if (ref - e >= 5) { down += ref - e; ref = e; }
+  }
+  return { up: Math.round(up), down: Math.round(down) };
+}
+
+function parseGpx(xml: string, plik: string): Profil | null {
+  const nazwa = (xml.match(/<name>\s*(?:<!\[CDATA\[)?([^<\]]{1,80})/)?.[1] ?? plik).trim();
+  const pts: { ll: [number, number]; e: number | null }[] = [];
+  const re = /<(trkpt|rtept)\b([^>]*)>([\s\S]*?)<\/\1>/g;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(xml)) && pts.length < 200000) {
+    const lat = Number(m[2].match(/lat="([-\d.]+)"/)?.[1]), lon = Number(m[2].match(/lon="([-\d.]+)"/)?.[1]);
+    const ele = m[3].match(/<ele>([-\d.]+)<\/ele>/);
+    if (Number.isFinite(lat) && Number.isFinite(lon)) pts.push({ ll: [lat, lon], e: ele ? Number(ele[1]) : null });
+  }
+  if (pts.length < 2 || pts.every((p) => p.e == null)) return null;
+  let last = pts.find((p) => p.e != null)!.e as number;
+  const ele = pts.map((p) => (last = p.e ?? last));
+  const dist = [0];
+  for (let i = 1; i < pts.length; i++) dist.push(dist[i - 1] + haversine(pts[i - 1].ll, pts[i].ll));
+  const totalKm = dist[dist.length - 1] / 1000;
+  const { up, down } = podejscia(ele);
+  const krok = Math.max(totalKm / 400, 0.02);
+  const pkt: [number, number][] = [];
+  let nast = 0;
+  for (let i = 0; i < pts.length; i++) {
+    const km = dist[i] / 1000;
+    if (km >= nast || i === pts.length - 1) { pkt.push([Math.round(km * 1000) / 1000, Math.round(ele[i])]); nast = km + krok; }
+  }
+  return { nazwa: nazwa.slice(0, 80), km: Math.round(totalKm * 10) / 10, wGore: up, wDol: down, min: Math.round(Math.min(...ele)), max: Math.round(Math.max(...ele)), pkt };
+}
+
+async function saveGpx(request: Request, env: Env): Promise<Response> {
+  const f = await request.formData();
+  if (String(f.get("csrf") ?? "") !== (await csrfFor(request))) return html("Błąd", '<p>Formularz wygasł. <a href="/ustawienia">Spróbuj ponownie</a>.</p>', 400);
+  const plik = f.get("gpx") as unknown as { text?: () => Promise<string>; name?: string; size?: number } | null;
+  if (!plik || typeof plik.text !== "function") return settingsPage(request, env, false, "Nie wybrano pliku GPX.");
+  if ((plik.size ?? 0) > 20_000_000) return settingsPage(request, env, false, "Plik jest za duży (limit 20 MB).");
+  const profil = parseGpx(await plik.text(), plik.name ?? "trasa.gpx");
+  if (!profil) return settingsPage(request, env, false, "W pliku nie ma punktów trasy z wysokością. Czy to na pewno plik GPX trasy?");
+  await env.OAUTH_KV.put(PROFIL_KEY, JSON.stringify(profil));
+  return settingsPage(request, env, true);
+}
+
+/** Podejścia i zejścia między dwoma kilometrami trasy, z profilu. */
+function odcinekProfilu(p: Profil, od: number, doKm: number) {
+  const e = p.pkt.filter(([k]) => k >= od - 1e-9 && k <= doKm + 1e-9).map(([, el]) => el);
+  return e.length > 1 ? podejscia(e) : { up: 0, down: 0 };
+}
+
+function profilSvg(p: Profil, pk: Punkt[]): string {
+  const W = 360, H = 190, m = { t: 26, r: 8, b: 22, l: 34 };
+  const lo = Math.floor(p.min / 100) * 100, hi = Math.ceil(p.max / 100) * 100 + 50;
+  const x = (km: number) => m.l + (km / p.km) * (W - m.l - m.r);
+  const y = (e: number) => H - m.b - ((e - lo) / (hi - lo)) * (H - m.t - m.b);
+  let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(`Profil trasy: ${p.km} km, ${p.wGore} m w górę`)}">`;
+  const krokE = hi - lo > 1200 ? 500 : 200;
+  for (let e = Math.ceil(lo / krokE) * krokE; e <= hi; e += krokE) s += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(e)}" y2="${y(e)}" stroke="var(--grid)"/><text x="${m.l - 4}" y="${y(e) + 4}" text-anchor="end">${e}</text>`;
+  const krokK = p.km > 60 ? 20 : p.km > 25 ? 10 : 5;
+  for (let k = 0; k <= p.km; k += krokK) s += `<text x="${x(k)}" y="${H - 6}" text-anchor="middle">${k} km</text>`;
+  const pts = p.pkt.map(([k, e]) => `${x(k).toFixed(1)},${y(e).toFixed(1)}`).join(" ");
+  s += `<polygon points="${x(0).toFixed(1)},${y(lo)} ${pts} ${x(p.km).toFixed(1)},${y(lo)}" fill="var(--accent)" opacity=".18"/>`;
+  s += `<polyline points="${pts}" fill="none" stroke="var(--accent)" stroke-width="1.8"/>`;
+  pk.filter((q) => q.km > 0 && q.km <= p.km + 0.5).forEach((q, i) => {
+    const near = p.pkt.reduce((b, c) => (Math.abs(c[0] - q.km) < Math.abs(b[0] - q.km) ? c : b));
+    const xx = x(Math.min(q.km, p.km)), yy = y(near[1]);
+    s += `<line x1="${xx.toFixed(1)}" x2="${xx.toFixed(1)}" y1="${yy.toFixed(1)}" y2="${(H - m.b).toFixed(1)}" stroke="${q.limitMin != null ? "var(--bad)" : "var(--muted)"}" stroke-dasharray="2 2"/><circle cx="${xx.toFixed(1)}" cy="${yy.toFixed(1)}" r="3.5" fill="${q.limitMin != null ? "var(--bad)" : "var(--ink)"}"><title>${esc(`${q.nazwa}: ${q.km} km, ${near[1]} m${q.limitMin != null ? `, limit ${hm(q.limitMin)}` : ""}`)}</title></circle><text x="${xx.toFixed(1)}" y="${(12 + (i % 2) * 11).toFixed(1)}" text-anchor="middle">${i + 1}</text>`;
+  });
+  return s + "</svg>";
+}
+
+const zegar = (start: string, min: number) => {
+  const [h, mm] = start.split(":").map(Number);
+  const t = h * 60 + mm + Math.round(min);
+  return `${String(Math.floor(t / 60) % 24).padStart(2, "0")}:${String(t % 60).padStart(2, "0")}${t >= 1440 ? " (+1 d)" : ""}`;
+};
+const tempo = (minNaKm: number) => `${Math.floor(minNaKm)}:${String(Math.round((minNaKm % 1) * 60)).padStart(2, "0")}`;
+
+async function biegPage(request: Request, env: Env, zapisano = false): Promise<Response> {
+  const u = await readSettings(env);
+  if (!u.bieg) return redirect("/ustawienia");
+  const profil = await env.OAUTH_KV.get<Profil>(PROFIL_KEY, "json");
+  const spak = new Set((await env.OAUTH_KV.get<string[]>(SPAKOWANE_KEY, "json")) ?? []);
+  const pk = punkty(u.punktyTxt).lista;
+  const token = await csrfFor(request);
+
+  // Tempo bazowe z biegów w ostatnich 28 dniach (szacunek): średnie min/km z biegów ≥ 3 km.
+  let tempoBaz: number | null = null;
+  try {
+    const dzis = dzisW(u.strefa);
+    const akt = (await pobierz(env, dzis)).aktywnosci.filter((r) => BIEG.includes(r.typ) && r.km >= 3 && r.czasMin > 0);
+    if (akt.length) tempoBaz = mean(akt.map((r) => r.czasMin / r.km));
+  } catch { /* bez prognozy, gdy Garmin nie odpowie */ }
+  const tempoWys = tempoBaz != null ? tempoBaz * 1.25 : null; // min na km-wysiłku w terenie
+
+  const meta: Punkt[] = [...pk];
+  const kmMety = profil?.km ?? u.dystansKm;
+  if (u.limitH && !meta.some((q) => q.limitMin === Math.round((u.limitH as number) * 60))) meta.push({ nazwa: "Meta (limit całkowity)", km: kmMety, limitMin: Math.round(u.limitH * 60) });
+  meta.sort((a, b) => a.km - b.km);
+  let poprzedni = 0, wysilekNar = 0;
+  const wiersze = meta.map((q, i) => {
+    const seg = profil ? odcinekProfilu(profil, poprzedni, q.km) : { up: 0, down: 0 };
+    const odcKm = q.km - poprzedni;
+    wysilekNar += odcKm + seg.up / 100;
+    const prog = tempoWys != null ? wysilekNar * tempoWys : null;
+    const zapas = q.limitMin != null && prog != null ? q.limitMin - prog : null;
+    const wym = q.limitMin != null && q.km > 0 ? q.limitMin / q.km : null;
+    poprzedni = q.km;
+    const kl = zapas != null ? (zapas < 0 ? "hot" : zapas < 20 ? "warn" : "ok") : "";
+    return `<tr><td style="white-space:normal"><b>${i + 1}. ${esc(q.nazwa)}</b><br><span class="sub">${q.km} km${profil ? ` · ↑${seg.up} ↓${seg.down} m` : ""}</span></td><td>${q.limitMin != null ? `${hm(q.limitMin)}${u.godzinaStartu ? `<br><span class="sub">${zegar(u.godzinaStartu, q.limitMin)}</span>` : ""}${wym != null ? `<br><span class="sub">${tempo(wym)}/km</span>` : ""}` : "—"}</td><td>${prog != null ? hm(prog) : "—"}${zapas != null ? `<br><b class="${kl}">${zapas < 0 ? "−" : "+"}${hm(Math.abs(zapas))}</b>` : ""}</td></tr>`;
+  }).join("");
+
+  const lista = (txt: string, rodzaj: string) => linie(txt).map((it) => `<label style="flex-direction:row;align-items:center;gap:10px"><input type="checkbox" name="p" value="${esc(it)}"${spak.has(it) ? " checked" : ""} style="width:22px;height:22px">${esc(it)}${rodzaj === "zal" ? ' <span class="sub">(zalecane)</span>' : ""}</label>`).join("");
+  const obow = linie(u.obowiazkoweTxt);
+  const ileObow = obow.filter((x) => spak.has(x)).length;
+
+  const body = `
+<h1>${esc(u.bieg)}</h1>
+<p class="lead">${u.dataStartu ? esc(u.dataStartu.split("-").reverse().join(".")) : ""}${u.godzinaStartu ? `, start ${esc(u.godzinaStartu)}` : ""} · ${u.dystansKm} km, ${u.przewyzszenieM} m w górę${u.limitH ? ` · limit ${u.limitH} h` : ""}</p>
+<nav><a href="/panel">← Panel</a><a href="/ustawienia">Ustawienia</a>${u.linkStrony ? `<a href="${esc(u.linkStrony)}" rel="noopener noreferrer" target="_blank">Strona biegu ↗</a>` : ""}${u.linkRegulamin ? `<a href="${esc(u.linkRegulamin)}" rel="noopener noreferrer" target="_blank">Regulamin ↗</a>` : ""}</nav>
+${zapisano ? '<p class="note">Zapisano listę.</p>' : ""}
+<article class="card"><h2>Profil trasy</h2>
+${profil ? `<p class="sub">Z pliku GPX „${esc(profil.nazwa)}”: ${profil.km} km, ${profil.wGore} m w górę, ${profil.wDol} m w dół, od ${profil.min} do ${profil.max} m n.p.m. Czerwone kropki to punkty z limitem.</p>${profilSvg(profil, meta)}` : '<p class="sub">Brak profilu. Wgraj plik GPX trasy w <a href="/ustawienia">Ustawieniach</a>.</p>'}
+</article>
+<article class="card" style="margin-top:12px"><h2>Punkty i limity</h2>
+${meta.length ? `<p class="sub">Limit liczony od startu; pod nim godzina zamknięcia punktu i średnie tempo od startu potrzebne, żeby zdążyć. Prognoza i zapas to <b>szacunek</b>: ${tempoBaz != null ? `Twoje średnie tempo z biegów w ostatnich 28 dniach (${tempo(tempoBaz)}/km) × 1,25 na teren, liczone na km-wysiłku (km + metry w górę / 100)` : "brak biegów z Garmina do prognozy"}. Nie uwzględnia zbiegów technicznych, pogody ani postojów.</p>
+<div class="tw"><table><thead><tr><th>Punkt</th><th>Limit<br>godzina · tempo</th><th>Prognoza<br>zapas</th></tr></thead><tbody>${wiersze}</tbody></table></div>` : '<p class="sub">Dodaj punkty i limity w <a href="/ustawienia">Ustawieniach</a>.</p>'}
+</article>
+<form method="post" action="/bieg/lista" class="card" style="margin-top:12px">
+  <input type="hidden" name="csrf" value="${token}">
+  <h2>Wyposażenie</h2>
+  ${obow.length ? `<p class="sub">Obowiązkowe spakowane: <b class="${ileObow === obow.length ? "ok" : "warn"}">${ileObow} z ${obow.length}</b>. Brak rzeczy obowiązkowej zwykle oznacza karę albo dyskwalifikację.</p>` : '<p class="sub">Dodaj listę w <a href="/ustawienia">Ustawieniach</a>.</p>'}
+  ${lista(u.obowiazkoweTxt, "obow")}${lista(u.zalecaneTxt, "zal")}
+  ${obow.length || linie(u.zalecaneTxt).length ? '<button type="submit">Zapisz listę</button>' : ""}
+</form>`;
+  return html(`BIEGapka · ${u.bieg}`, body);
+}
+
+async function savePacking(request: Request, env: Env): Promise<Response> {
+  const f = await request.formData();
+  if (String(f.get("csrf") ?? "") !== (await csrfFor(request))) return html("Błąd", '<p>Formularz wygasł. <a href="/bieg">Spróbuj ponownie</a>.</p>', 400);
+  const u = await readSettings(env);
+  const dozwolone = new Set([...linie(u.obowiazkoweTxt), ...linie(u.zalecaneTxt)]);
+  const wybrane = f.getAll("p").map(String).filter((x) => dozwolone.has(x));
+  await env.OAUTH_KV.put(SPAKOWANE_KEY, JSON.stringify(wybrane));
+  return biegPage(request, env, true);
+}
+
 // ---------- strona startowa i routing ----------
 
 function start(): Response {
@@ -523,11 +740,14 @@ export async function webHandler(request: Request, env: Env): Promise<Response |
   const m = request.method;
   if (pathname === "/logowanie" && (m === "GET" || m === "POST")) return login(request, env);
   if (pathname === "/wyloguj" && m === "GET") return logout(request, env);
-  if (pathname !== "/panel" && pathname !== "/ustawienia" && pathname !== "/start") return null;
+  if (!["/panel", "/ustawienia", "/ustawienia/gpx", "/bieg", "/bieg/lista", "/start"].includes(pathname)) return null;
   if (pathname === "/start") return start();
   if (!(await sessionLogin(request, env))) return redirect("/start");
   if (pathname === "/panel" && m === "GET") return panel(env);
   if (pathname === "/ustawienia" && m === "GET") return settingsPage(request, env);
   if (pathname === "/ustawienia" && m === "POST") return saveSettings(request, env);
+  if (pathname === "/ustawienia/gpx" && m === "POST") return saveGpx(request, env);
+  if (pathname === "/bieg" && m === "GET") return biegPage(request, env);
+  if (pathname === "/bieg/lista" && m === "POST") return savePacking(request, env);
   return new Response("Not found", { status: 404 });
 }
