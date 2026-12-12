@@ -52,7 +52,7 @@ function home(request: Request, env: Env): Response {
   const missing = ["ALLOWED_GITHUB_LOGIN", "GARMIN_API_KEY", "GITHUB_CLIENT_ID", "GITHUB_CLIENT_SECRET"].filter(
     (name) => !String(env[name as keyof Env] ?? "").trim(),
   );
-  if (env.PANEL_HASLO && String(env.GARMIN_API_KEY ?? "").trim()) {
+  if (env.PANEL_HASLO && String(env.GARMIN_API_KEY ?? "").trim() && missing.length) {
     return page(
       "BIEGapka",
       `<p>Serwer gotowy. Strona z panelem: <a href="/panel">${esc(origin)}/panel</a></p>

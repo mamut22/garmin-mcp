@@ -5,6 +5,7 @@ import type { Env, Props } from "./env";
 import { allowedLogin } from "./env";
 import { garminGet, GarminError, type Query } from "./garmin";
 import { chunkRange, daySpan, MAX_CHUNK_DAYS, MAX_RANGE_DAYS, mergeChunks } from "./ranges";
+import { czytajSkrzynke, odpowiedz } from "./trener";
 
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD");
 const range = {
@@ -144,6 +145,37 @@ function buildServer(env: Env): McpServer {
 
   tool("get_profile_settings", "Profile settings: units, time zone, height, weight, etc.", {},
     () => ["/userprofile-service/userprofile/settings"]);
+
+  // Skrzynka trenera BIEGapki (pytania i uwagi ze strony www).
+  server.registerTool(
+    "get_trener_wiadomosci",
+    {
+      description: "BIEGapka: pytania i uwagi do trenera wpisane na stronie www, z odpowiedziami (jeśli są), oraz ustawienia biegacza (bieg docelowy, data, limit tętna, progi). Wiadomości bez pola odpowiedz czekają na odpowiedź.",
+      inputSchema: { tylkoBezOdpowiedzi: z.boolean().default(false).describe("true = tylko wiadomości bez odpowiedzi") },
+      annotations: { readOnlyHint: true, openWorldHint: false },
+    },
+    (async (args: { tylkoBezOdpowiedzi?: boolean }) => {
+      const lista = await czytajSkrzynke(env);
+      const ustawienia = await env.OAUTH_KV.get("biegapka:ustawienia", "json");
+      const wiadomosci = args.tylkoBezOdpowiedzi ? lista.filter((w) => !w.odpowiedz) : lista;
+      return { content: [{ type: "text" as const, text: JSON.stringify({ ustawienia, wiadomosci }, null, 1) }] };
+    }) as never,
+  );
+  server.registerTool(
+    "odpowiedz_trenera",
+    {
+      description: "BIEGapka: zapisuje odpowiedź trenera na pytanie lub uwagę o podanym id. Odpowiedź pojawi się na stronie www biegacza. Zwykły tekst po polsku, bez Markdown.",
+      inputSchema: {
+        id: z.string().regex(/^[0-9a-f]{12}$/).describe("id wiadomości z get_trener_wiadomosci"),
+        odpowiedz: z.string().min(1).max(6000).describe("treść odpowiedzi"),
+      },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    },
+    (async (args: { id: string; odpowiedz: string }) => {
+      const ok = await odpowiedz(env, args.id, args.odpowiedz);
+      return { content: [{ type: "text" as const, text: ok ? "Zapisano odpowiedź." : "Nie ma wiadomości o tym id." }], isError: !ok };
+    }) as never,
+  );
 
   return server;
 }

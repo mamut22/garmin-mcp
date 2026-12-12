@@ -4,6 +4,7 @@
 import type { Env } from "./env";
 import { allowedLogin } from "./env";
 import { garminGet, GarminError } from "./garmin";
+import { czytajSkrzynke, dodajWiadomosc, MAX_DLUGOSC } from "./trener";
 
 const SESSION_COOKIE = "__Host-biegapka_sesja";
 const SESSION_TTL_S = 30 * 24 * 3600;
@@ -661,6 +662,8 @@ async function panel(env: Env): Promise<Response> {
 
 ${w.limit ? `<a class="card" href="/treningi" style="flex-direction:row;justify-content:space-between;align-items:center"><span style="display:flex;flex-direction:column;gap:2px"><span class="mono">Limit tętna ${w.limit} · 28 dni</span><span>najwyżej ${maxHr} bpm</span></span><span class="duzy" style="font-size:34px${w.przekroczenia.length ? ";color:var(--bad)" : ""}">${w.przekroczenia.length}×</span></a>` : `<a class="card" href="/treningi"><span class="mono">Treningi · 28 dni</span><span>${d.aktywnosci.length} aktywności</span></a>`}
 
+${await kafelTrenera(env)}
+
 <a class="card" href="/bieg">
   <div style="display:flex;justify-content:space-between;gap:8px"><span class="mono">Bieg docelowy</span><span class="mono">${esc(u.dataStartu.split("-").reverse().slice(0, 2).join("."))}${u.godzinaStartu ? ` · ${esc(u.godzinaStartu)}` : ""}</span></div>
   <span class="disp" style="font-weight:600;font-size:26px;line-height:1.05">${esc(u.bieg)}</span>
@@ -709,6 +712,50 @@ async function dzisStrona(env: Env): Promise<Response> {
 </div></section>
 <p class="sub" style="padding:0 4px">Dane: Garmin, ostatnia noc i dzisiejszy poranek. Progi ustawisz w <a href="/ustawienia">Ustawieniach</a>.</p>`;
   return strona(env, "BIEGapka · dziś", { nad: nadDzis(r.dzis, w.faza), tytul: "Dlaczego tak", wstecz: true }, tresc);
+}
+
+const kiedyPl = (iso: string) => new Intl.DateTimeFormat("pl-PL", { timeZone: "Europe/Warsaw", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
+
+async function kafelTrenera(env: Env): Promise<string> {
+  const lista = await czytajSkrzynke(env);
+  const czeka = lista.filter((w) => !w.odpowiedz).length;
+  const ostatnia = [...lista].reverse().find((w) => w.odpowiedz);
+  return `<a class="card" href="/trener">
+  <div style="display:flex;justify-content:space-between"><span class="mono">Trener</span><span class="mono">${czeka ? `${czeka} czeka` : "zapytaj →"}</span></div>
+  ${ostatnia ? `<span class="sub" style="font-size:14px;color:var(--ink);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden">${esc(ostatnia.odpowiedz)}</span>` : '<span class="disp" style="font-weight:600;font-size:22px;line-height:1.1">Masz pytanie albo uwagę?</span><span class="sub">Odpowiedź w ciągu godziny (6:00–22:00).</span>'}
+</a>`;
+}
+
+async function trenerStrona(request: Request, env: Env, info = ""): Promise<Response> {
+  const lista = (await czytajSkrzynke(env)).slice().reverse();
+  const token = await csrfFor(request);
+  const czeka = lista.filter((w) => !w.odpowiedz).length;
+  const watki = lista.map((w) => `<section class="card">
+  <div style="display:flex;justify-content:space-between;gap:8px"><span class="mono">${w.rodzaj === "uwaga" ? "Uwaga" : "Pytanie"} · ${esc(kiedyPl(w.kiedy))}</span>${w.odpowiedz ? "" : '<span class="mono" style="color:var(--warn)">czeka</span>'}</div>
+  <p style="margin:0;white-space:pre-wrap">${esc(w.tresc)}</p>
+  ${w.odpowiedz ? `<div style="border-top:1px solid var(--line);padding-top:10px;display:flex;flex-direction:column;gap:6px"><span class="mono" style="color:var(--green)">Trener · ${esc(kiedyPl(w.odpowiedzKiedy ?? w.kiedy))}</span><p style="margin:0;white-space:pre-wrap">${esc(w.odpowiedz)}</p></div>` : ""}
+</section>`).join("");
+  const tresc = `${info ? `<p class="note">${esc(info)}</p>` : ""}
+<form method="post" action="/trener" class="card">
+  <input type="hidden" name="csrf" value="${token}">
+  <span class="mono">Napisz do trenera</span>
+  <div style="display:flex;gap:18px"><label style="flex-direction:row;align-items:center;gap:8px"><input type="radio" name="rodzaj" value="pytanie" checked style="width:20px;height:20px;accent-color:var(--green)">Pytanie</label><label style="flex-direction:row;align-items:center;gap:8px"><input type="radio" name="rodzaj" value="uwaga" style="width:20px;height:20px;accent-color:var(--green)">Uwaga (np. ból, samopoczucie)</label></div>
+  <textarea name="tresc" rows="5" maxlength="${MAX_DLUGOSC}" required placeholder="Np. Czy w niedzielę mogę zrobić 2 h w terenie po słabej nocy? / Biodro boli 3/10 po zbiegach."></textarea>
+  <button type="submit">Wyślij</button>
+  <p class="sub">Odpowiedź pojawi się tutaj w ciągu godziny (6:00–22:00). Uwagi trener uwzględni też w poniedziałkowym planie. W nagłym przypadku zdrowotnym dzwoń pod 112, nie pisz tutaj.</p>
+</form>
+${watki || '<p class="sub" style="padding:0 4px">Na razie pusto.</p>'}`;
+  return strona(env, "BIEGapka · trener", { nad: czeka ? `${czeka} wiadomości czeka na odpowiedź` : "Pytania i uwagi", tytul: "Trener", wstecz: true }, tresc);
+}
+
+async function wyslijDoTrenera(request: Request, env: Env): Promise<Response> {
+  const f = await request.formData();
+  if (String(f.get("csrf") ?? "") !== (await csrfFor(request))) return html("Błąd", '<p>Formularz wygasł. <a href="/trener">Spróbuj ponownie</a>.</p>', 400);
+  const tresc = text(f.get("tresc"), MAX_DLUGOSC);
+  if (!tresc) return trenerStrona(request, env, "Wiadomość jest pusta.");
+  if ((await czytajSkrzynke(env)).filter((w) => !w.odpowiedz).length >= 20) return trenerStrona(request, env, "20 wiadomości czeka już na odpowiedź. Poczekaj na trenera.");
+  await dodajWiadomosc(env, f.get("rodzaj") === "uwaga" ? "uwaga" : "pytanie", tresc);
+  return redirect("/trener?wyslano=1");
 }
 
 async function regeneracja(env: Env): Promise<Response> {
@@ -927,12 +974,14 @@ export async function webHandler(request: Request, env: Env): Promise<Response |
   const m = request.method;
   if (pathname === "/logowanie" && (m === "GET" || m === "POST")) return login(request, env);
   if (pathname === "/wyloguj" && m === "GET") return logout(request, env);
-  if (!["/panel", "/dzis", "/regeneracja", "/treningi", "/tlo", "/ustawienia", "/ustawienia/gpx", "/ustawienia/zdjecie", "/bieg", "/bieg/lista", "/start"].includes(pathname)) return null;
+  if (!["/panel", "/dzis", "/trener", "/regeneracja", "/treningi", "/tlo", "/ustawienia", "/ustawienia/gpx", "/ustawienia/zdjecie", "/bieg", "/bieg/lista", "/start"].includes(pathname)) return null;
   if (pathname === "/start") return start();
   if (!(await sessionLogin(request, env))) return redirect("/start");
   if (pathname === "/panel" && m === "GET") return panel(env);
   if (pathname === "/regeneracja" && m === "GET") return regeneracja(env);
   if (pathname === "/dzis" && m === "GET") return dzisStrona(env);
+  if (pathname === "/trener" && m === "GET") return trenerStrona(request, env, new URL(request.url).searchParams.get("wyslano") ? "Wysłano. Trener odpowie w ciągu godziny." : "");
+  if (pathname === "/trener" && m === "POST") return wyslijDoTrenera(request, env);
   if (pathname === "/treningi" && m === "GET") return treningi(env);
   if (pathname === "/tlo" && m === "GET") return tlo(env);
   if (pathname === "/ustawienia/zdjecie" && m === "POST") return saveZdjecie(request, env);
