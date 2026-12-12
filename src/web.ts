@@ -165,10 +165,12 @@ function cele(u: Ustawienia) {
   };
 }
 
+// Liczba z pola formularza: przyjmuje też „65 km”, „3 260 m” albo „6,5”.
 const num = (v: unknown, min: number, max: number): number | null => {
-  const t = String(v ?? "").trim().replace(",", ".");
-  if (!t) return null;
-  const n = Number(t);
+  const t = String(v ?? "").replace(/\s/g, "").replace(",", ".");
+  const m = t.match(/\d+(\.\d+)?/);
+  if (!m) return null;
+  const n = Number(m[0]);
   return Number.isFinite(n) && n >= min && n <= max ? n : null;
 };
 const text = (v: unknown, max: number) => String(v ?? "").trim().slice(0, max);
@@ -177,15 +179,15 @@ async function csrfFor(request: Request): Promise<string> {
   return (await sha256(`csrf:${readCookie(request, SESSION_COOKIE) ?? ""}`)).slice(0, 32);
 }
 
-async function settingsPage(request: Request, env: Env, saved = false): Promise<Response> {
-  const u = await readSettings(env);
+async function settingsPage(request: Request, env: Env, saved = false, blad = "", wpisane?: Ustawienia): Promise<Response> {
+  const u = wpisane ?? (await readSettings(env));
   const c = cele(u);
   const token = await csrfFor(request);
   const v = (x: unknown) => (x == null || x === 0 || x === "" ? "" : esc(x));
   return html("BIEGapka · ustawienia", `
 <h1>Ustawienia</h1>
 <nav><a href="/panel">← Panel</a></nav>
-${saved ? '<p class="note">Zapisano.</p>' : ""}
+${saved ? '<p class="note">Zapisano. <a href="/panel">Przejdź do panelu</a></p>' : ""}${blad ? `<p class="note"><b>Nie zapisano.</b> ${esc(blad)}</p>` : ""}
 <form method="post" action="/ustawienia" class="card">
   <input type="hidden" name="csrf" value="${token}">
   <label>Imię (na panelu)<input name="imie" maxlength="40" value="${v(u.imie)}"></label>
@@ -223,6 +225,14 @@ async function saveSettings(request: Request, env: Env): Promise<Response> {
     najdlGodz: num(f.get("najdlGodz"), 0.5, 30),
     najdlPrzewM: num(f.get("najdlPrzewM"), 0, 10000),
   };
+  const braki: string[] = [];
+  if (!u.bieg) braki.push("bieg docelowy");
+  if (!u.dataStartu) braki.push("data startu");
+  if (!u.dystansKm) braki.push("dystans (liczba km, 1–1000)");
+  if (f.get("przewyzszenieM") && num(f.get("przewyzszenieM"), 0, 30000) == null) braki.push("przewyższenie (liczba metrów)");
+  if (String(f.get("limitHr") ?? "").trim() && u.limitHr == null) braki.push("limit tętna (80–230)");
+  if (String(f.get("rhrProg") ?? "").trim() && u.rhrProg == null) braki.push("próg RHR (30–120)");
+  if (braki.length) return settingsPage(request, env, false, `Popraw: ${braki.join(", ")}.`, u);
   await env.OAUTH_KV.put(SETTINGS_KEY, JSON.stringify(u));
   return settingsPage(request, env, true);
 }
@@ -427,7 +437,7 @@ async function panel(env: Env): Promise<Response> {
 
   const body = `
 <h1>${esc(u.imie ? `BIEGapka · ${u.imie}` : "BIEGapka")}</h1>
-<p class="lead">${esc(u.bieg)} · faza: <b>${esc(w.faza)}</b>${w.dniDo != null && w.dniDo >= 0 ? ` · do startu: <b>${w.dniDo} dni</b>` : ""}</p>
+<p class="lead">${esc(u.bieg)} (${u.dystansKm} km, ${u.przewyzszenieM} m w górę) · faza: <b>${esc(w.faza)}</b>${w.dniDo != null && w.dniDo >= 0 ? ` · do startu: <b>${w.dniDo} dni</b>` : ""}</p>
 <nav><a href="/ustawienia">Ustawienia</a><a href="/panel">Odśwież</a><a href="/wyloguj">Wyloguj</a></nav>
 
 <section class="grid">
