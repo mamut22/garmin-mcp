@@ -72,6 +72,11 @@ const CSS = `
 .hero .mono{color:var(--cream);opacity:.8}
 .hero h1{font-family:'Bricolage Grotesque',system-ui,sans-serif;font-weight:800;font-size:32px;letter-spacing:-.02em;line-height:1;margin:6px 0 0}
 .hero .licz{font-family:'Bricolage Grotesque',system-ui,sans-serif;font-weight:800;font-size:32px;line-height:1;text-align:right}
+.logo{display:inline-flex;align-items:baseline;font-family:'Bricolage Grotesque',system-ui,sans-serif;line-height:1}
+.logo .bieg{display:inline-block;position:relative;transform:skewX(-14deg);font-weight:800;font-size:34px;letter-spacing:-.01em}
+.logo .bieg::before{content:"";position:absolute;right:100%;margin-right:4px;top:24%;width:15px;height:52%;background:linear-gradient(var(--accent),var(--accent)) right 0/100% 3px no-repeat,linear-gradient(var(--accent),var(--accent)) right 50%/66% 3px no-repeat,linear-gradient(var(--accent),var(--accent)) right 100%/38% 3px no-repeat}
+.logo .apka{font-weight:500;font-size:21px;letter-spacing:0;margin-left:3px;opacity:.9}
+.hero .kto{font-family:'Bricolage Grotesque',system-ui,sans-serif;font-weight:600;font-size:20px;line-height:1.1;margin-top:8px}
 .hero a.wstecz{position:relative;display:inline-flex;align-items:center;gap:6px;color:var(--cream);text-decoration:none;min-height:44px;font-size:14px}
 .tresc{position:relative;margin-top:-14px;padding:0 14px calc(28px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:10px}
 .card{position:relative;background:var(--card);padding:18px;display:flex;flex-direction:column;gap:10px;min-width:0;color:var(--ink);text-decoration:none;clip-path:polygon(0 0,calc(100% - 18px) 0,100% 18px,100% 100%,0 100%)}
@@ -113,7 +118,9 @@ function sylwetka(p: Profil | null): string {
   return `<svg class="gory" viewBox="0 0 390 130" preserveAspectRatio="none" aria-hidden="true"><path d="${tyl}" fill="#3A6C53" opacity=".92"/></svg>`;
 }
 
-interface Glowka { nad: string; tytul: string; prawo?: [string, string]; wstecz?: boolean }
+const LOGO = '<span class="logo" aria-label="BIEGapka"><span class="bieg">BIEG</span><span class="apka">apka</span></span>';
+
+interface Glowka { nad: string; tytul: string; prawo?: [string, string]; wstecz?: boolean; logo?: boolean }
 /** Cała strona: górski nagłówek (zdjęcie + sylwetka z GPX) i treść w kafelkach. */
 async function strona(env: Env, title: string, g: Glowka, tresc: string, status = 200): Promise<Response> {
   const u = await readSettings(env);
@@ -121,7 +128,7 @@ async function strona(env: Env, title: string, g: Glowka, tresc: string, status 
   const foto = u.zdjecie ? `<img class="foto" src="/tlo?v=${esc(u.zdjecie)}" alt=""><div class="cien"></div>` : "";
   const body = `<header class="hero">${foto}${sylwetka(profil)}
   ${g.wstecz ? '<a class="wstecz" href="/panel"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Wróć</a>' : ""}
-  <div class="top"><div><span class="mono">${esc(g.nad)}</span><h1>${esc(g.tytul)}</h1></div>${g.prawo ? `<div><div class="licz">${esc(g.prawo[0])}</div><div class="mono" style="text-align:right">${esc(g.prawo[1])}</div></div>` : ""}</div>
+  <div class="top"><div><span class="mono">${esc(g.nad)}</span>${g.logo ? `<h1>${LOGO}</h1>${g.tytul ? `<div class="kto">${esc(g.tytul)}</div>` : ""}` : `<h1>${esc(g.tytul)}</h1>`}</div>${g.prawo ? `<div><div class="licz">${esc(g.prawo[0])}</div><div class="mono" style="text-align:right">${esc(g.prawo[1])}</div></div>` : ""}</div>
 </header><main class="tresc">${tresc}</main>`;
   return html(title, body, status);
 }
@@ -147,7 +154,7 @@ export async function startSession(env: Env, login: string): Promise<Response> {
 }
 
 const prostaStrona = (title: string, tytul: string, tresc: string, status = 200) =>
-  html(title, `<header class="hero">${sylwetka(null)}<div class="top"><div><span class="mono">Prywatny panel treningowy</span><h1>${esc(tytul)}</h1></div></div></header><main class="tresc">${tresc}</main>`, status);
+  html(title, `<header class="hero">${sylwetka(null)}<div class="top"><div><span class="mono">Prywatny panel treningowy</span><h1>${tytul === "BIEGapka" ? LOGO : esc(tytul)}</h1></div></div></header><main class="tresc">${tresc}</main>`, status);
 
 const formularzHasla = (blad = "") => prostaStrona("BIEGapka · logowanie", "BIEGapka", `${blad ? `<p class="note">${esc(blad)}</p>` : ""}
 <form method="post" action="/logowanie" class="card"><label>Hasło<input name="haslo" type="password" autocomplete="current-password" required autofocus></label><button type="submit">Zaloguj</button></form>`, blad ? 401 : 200);
@@ -670,7 +677,7 @@ ${await kafelTrenera(env)}
 </a>
 
 <nav class="linki" style="padding:6px 4px"><a href="/ustawienia">Ustawienia</a><a href="/panel">Odśwież</a><a href="/wyloguj">Wyloguj</a></nav>`;
-  return strona(env, "BIEGapka", { nad: nadDzis(dzis, w.faza), tytul: u.imie || "BIEGapka", prawo: w.dniDo != null && w.dniDo >= 0 ? [String(w.dniDo), w.dniDo === 1 ? "dzień do startu" : "dni do startu"] : undefined }, tresc);
+  return strona(env, "BIEGapka", { nad: nadDzis(dzis, w.faza), tytul: u.imie, logo: true, prawo: w.dniDo != null && w.dniDo >= 0 ? [String(w.dniDo), w.dniDo === 1 ? "dzień do startu" : "dni do startu"] : undefined }, tresc);
 }
 
 /** Uzasadnienie decyzji „Dziś”: każde kryterium z wartością, progiem i wynikiem. */
