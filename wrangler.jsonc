@@ -13,11 +13,11 @@
     // No id needed: Wrangler and the Deploy button create the namespace on first deploy.
     { "binding": "OAUTH_KV" }
   ],
-  // Druga kopia BIEGapki na tym samym koncie Cloudflare (np. dla żony): osobny serwer, osobny
-  // magazyn danych i osobne sekrety. Wdrażana poleceniem: npx wrangler deploy --env zona
+  // Druga kopia BIEGapki na tym samym koncie Cloudflare (np. dla Karolci): osobny serwer, osobny
+  // magazyn danych i osobne sekrety. Wdrażana poleceniem: npx wrangler deploy --env karolcia
   "env": {
-    "zona": {
-      "name": "biegapka-zona",
+    "karolcia": {
+      "name": "biegapka-karolcia",
       "kv_namespaces": [
         { "binding": "OAUTH_KV" }
       ]
