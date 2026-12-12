@@ -1,6 +1,7 @@
 import type { AuthRequest } from "@cloudflare/workers-oauth-provider";
 import type { Env, Props } from "./env";
 import { allowedLogin, publicOrigin } from "./env";
+import { startSession, webHandler } from "./web";
 
 // Login for MCP clients (Claude): the OAuth provider sends the user here, we show what is asking
 // for access, then sign them in with GitHub and only let ALLOWED_GITHUB_LOGIN through.
@@ -54,7 +55,7 @@ function home(request: Request, env: Env): Response {
   const setup = missing.length
     ? `<p><b>Not set up yet.</b> Add these as secrets in Cloudflare (your Worker → Settings → Variables and Secrets):
        ${missing.map((m) => `<code>${esc(m)}</code>`).join(", ")}.</p>`
-    : "<p>Set up. Only its owner can sign in.</p>";
+    : '<p>Set up. Only its owner can sign in.</p><p><a href="/panel">Otwórz panel BIEGapka</a></p>';
   return page(
     "Garmin MCP",
     `<p>Private MCP server.</p>${setup}
@@ -106,17 +107,8 @@ async function approve(request: Request, env: Env): Promise<Response> {
   return new Response(null, { status: 302, headers });
 }
 
-async function callback(request: Request, env: Env): Promise<Response> {
-  const url = new URL(request.url);
-  const state = url.searchParams.get("state") ?? "";
-  const code = url.searchParams.get("code") ?? "";
-  // The state must match the browser that started the flow, and can be used only once.
-  if (!state || state !== cookie(request, STATE_COOKIE)) return page("Sign-in failed", "<p>Start again from Claude.</p>", 400);
-  const stored = await env.OAUTH_KV.get(`auth:${state}`);
-  await env.OAUTH_KV.delete(`auth:${state}`);
-  if (!stored || !code) return page("Sign-in failed", "<p>The request expired. Start again from Claude.</p>", 400);
-  const authRequest = JSON.parse(stored) as AuthRequest;
-
+/** Exchanges GitHub's code for the user's login; only ALLOWED_GITHUB_LOGIN passes. */
+async function githubLogin(request: Request, env: Env, code: string): Promise<string | Response> {
   const tokenRes = await fetch("https://github.com/login/oauth/access_token", {
     method: "POST",
     headers: { Accept: "application/json", "Content-Type": "application/json" },
@@ -137,6 +129,33 @@ async function callback(request: Request, env: Env): Promise<Response> {
   if (!user.login || user.login.toLowerCase() !== allowedLogin(env)) {
     return page("Not allowed", "<p>This server only accepts its owner's GitHub account.</p>", 403);
   }
+  return user.login;
+}
+
+async function callback(request: Request, env: Env): Promise<Response> {
+  const url = new URL(request.url);
+  const state = url.searchParams.get("state") ?? "";
+  const code = url.searchParams.get("code") ?? "";
+  // The state must match the browser that started the flow, and can be used only once.
+  if (!state || state !== cookie(request, STATE_COOKIE)) return page("Sign-in failed", "<p>Start again from Claude.</p>", 400);
+  // Logowanie ze strony www BIEGapki (nie z Claude): osobny stan w KV, na koniec sesja i /panel.
+  if (await env.OAUTH_KV.get(`web:${state}`)) {
+    await env.OAUTH_KV.delete(`web:${state}`);
+    if (!code) return page("Sign-in failed", "<p>Start again.</p>", 400);
+    const who = await githubLogin(request, env, code);
+    if (who instanceof Response) return who;
+    const res = await startSession(env, who);
+    res.headers.append("Set-Cookie", setCookie(STATE_COOKIE, "", 0));
+    return res;
+  }
+  const stored = await env.OAUTH_KV.get(`auth:${state}`);
+  await env.OAUTH_KV.delete(`auth:${state}`);
+  if (!stored || !code) return page("Sign-in failed", "<p>The request expired. Start again from Claude.</p>", 400);
+  const authRequest = JSON.parse(stored) as AuthRequest;
+
+  const login = await githubLogin(request, env, code);
+  if (login instanceof Response) return login;
+  const user = { login };
 
   const props: Props = { login: user.login };
   const { redirectTo } = await env.OAUTH_PROVIDER.completeAuthorization({
@@ -153,6 +172,8 @@ export const authHandler = {
   async fetch(request: Request, env: Env): Promise<Response> {
     const { pathname } = new URL(request.url);
     try {
+      const web = await webHandler(request, env);
+      if (web) return web;
       if (pathname === "/authorize" && request.method === "GET") return await showConsent(request, env);
       if (pathname === "/authorize" && request.method === "POST") return await approve(request, env);
       if (pathname === "/callback" && request.method === "GET") return await callback(request, env);
