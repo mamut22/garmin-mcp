@@ -52,6 +52,13 @@ function home(request: Request, env: Env): Response {
   const missing = ["ALLOWED_GITHUB_LOGIN", "GARMIN_API_KEY", "GITHUB_CLIENT_ID", "GITHUB_CLIENT_SECRET"].filter(
     (name) => !String(env[name as keyof Env] ?? "").trim(),
   );
+  if (env.PANEL_HASLO && String(env.GARMIN_API_KEY ?? "").trim()) {
+    return page(
+      "BIEGapka",
+      `<p>Serwer gotowy. Strona z panelem: <a href="/panel">${esc(origin)}/panel</a></p>
+       <p>Konektor do Claude jest tu wyłączony (brak sekretów GitHuba), i tak ma być: logowanie odbywa się hasłem.</p>`,
+    );
+  }
   const setup = missing.length
     ? `<p><b>Not set up yet.</b> Add these as secrets in Cloudflare (your Worker → Settings → Variables and Secrets):
        ${missing.map((m) => `<code>${esc(m)}</code>`).join(", ")}.</p>`
