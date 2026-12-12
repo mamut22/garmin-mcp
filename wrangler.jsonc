@@ -12,7 +12,17 @@
   "kv_namespaces": [
     // No id needed: Wrangler and the Deploy button create the namespace on first deploy.
     { "binding": "OAUTH_KV" }
-  ]
+  ],
+  // Druga kopia BIEGapki na tym samym koncie Cloudflare (np. dla żony): osobny serwer, osobny
+  // magazyn danych i osobne sekrety. Wdrażana poleceniem: npx wrangler deploy --env zona
+  "env": {
+    "zona": {
+      "name": "biegapka-zona",
+      "kv_namespaces": [
+        { "binding": "OAUTH_KV" }
+      ]
+    }
+  }
   // Secrets (set in the dashboard or with `npx wrangler secret put NAME`; never commit them):
   //   ALLOWED_GITHUB_LOGIN  – your GitHub username, the only account allowed to sign in
   //   GARMIN_API_KEY        – Garmin Connect personal API key

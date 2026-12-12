@@ -8,6 +8,8 @@ export interface Env {
   /** Optional. Only needed to pin one address when the Worker answers on several. */
   PUBLIC_URL?: string;
   GARMIN_API_KEY: string;
+  /** Opcjonalne: hasło do strony www BIEGapki (zamiast logowania przez GitHub, np. dla członka rodziny). */
+  PANEL_HASLO?: string;
   GITHUB_CLIENT_ID: string;
   GITHUB_CLIENT_SECRET: string;
 }

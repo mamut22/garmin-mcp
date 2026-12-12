@@ -86,21 +86,42 @@ async function sessionLogin(request: Request, env: Env): Promise<string | null> 
   const id = readCookie(request, SESSION_COOKIE);
   if (!id) return null;
   const login = await env.OAUTH_KV.get(`sesja:${id}`);
-  if (!login || login !== allowedLogin(env)) return null;
-  return login;
+  if (!login) return null;
+  if (login === "haslo") return env.PANEL_HASLO ? login : null;
+  return login === allowedLogin(env) ? login : null;
 }
 
 /** Wywoływane z /callback, gdy logowanie zaczęło się na stronie www. */
 export async function startSession(env: Env, login: string): Promise<Response> {
   const id = randomId();
-  await env.OAUTH_KV.put(`sesja:${id}`, login.toLowerCase(), { expirationTtl: SESSION_TTL_S });
+  await env.OAUTH_KV.put(`sesja:${id}`, login === "haslo" ? login : login.toLowerCase(), { expirationTtl: SESSION_TTL_S });
   return redirect("/panel", {
     "Set-Cookie": `${SESSION_COOKIE}=${id}; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=${SESSION_TTL_S}`,
   });
 }
 
-/** Początek logowania na stronie www: zapis stanu i przekierowanie do GitHuba. */
+const formularzHasla = (blad = "") => html("BIEGapka · logowanie", `<h1>BIEGapka</h1>${blad ? `<p class="note">${esc(blad)}</p>` : ""}
+<form method="post" action="/logowanie" class="card"><label>Hasło<input name="haslo" type="password" autocomplete="current-password" required autofocus></label><button type="submit">Zaloguj</button></form>`, blad ? 401 : 200);
+
+/** Logowanie hasłem (gdy ustawiony jest sekret PANEL_HASLO). Po 10 błędnych próbach w 15 minut blokada. */
+async function loginHaslem(request: Request, env: Env): Promise<Response> {
+  const ip = request.headers.get("CF-Connecting-IP") ?? "nieznane";
+  const klucz = `proby:${await sha256(ip)}`;
+  const proby = Number((await env.OAUTH_KV.get(klucz)) ?? 0);
+  if (proby >= 10) return formularzHasla("Za dużo prób. Spróbuj za 15 minut.");
+  const f = await request.formData();
+  const ok = (await sha256(`h:${String(f.get("haslo") ?? "")}`)) === (await sha256(`h:${env.PANEL_HASLO ?? ""}`));
+  if (!ok || !env.PANEL_HASLO) {
+    await env.OAUTH_KV.put(klucz, String(proby + 1), { expirationTtl: 900 });
+    return formularzHasla("Złe hasło.");
+  }
+  await env.OAUTH_KV.delete(klucz);
+  return startSession(env, "haslo");
+}
+
+/** Początek logowania na stronie www: hasło (jeśli ustawione) albo GitHub. */
 async function login(request: Request, env: Env): Promise<Response> {
+  if (env.PANEL_HASLO) return request.method === "POST" ? loginHaslem(request, env) : formularzHasla();
   if (!allowedLogin(env)) return html("Serwer nieskonfigurowany", "<p>Brakuje sekretu ALLOWED_GITHUB_LOGIN.</p>", 500);
   const state = randomId();
   await env.OAUTH_KV.put(`web:${state}`, "1", { expirationTtl: 600 });
@@ -493,14 +514,14 @@ async function panel(env: Env): Promise<Response> {
 // ---------- strona startowa i routing ----------
 
 function start(): Response {
-  return html("BIEGapka", `<h1>BIEGapka</h1><p class="lead">Prywatny panel treningowy z danych Garmina.</p><p><a href="/logowanie">Zaloguj się przez GitHub</a></p>`);
+  return html("BIEGapka", `<h1>BIEGapka</h1><p class="lead">Prywatny panel treningowy z danych Garmina.</p><p><a href="/logowanie">Zaloguj się</a></p>`);
 }
 
 /** Obsługuje ścieżki strony www. Zwraca null dla innych ścieżek. */
 export async function webHandler(request: Request, env: Env): Promise<Response | null> {
   const { pathname } = new URL(request.url);
   const m = request.method;
-  if (pathname === "/logowanie" && m === "GET") return login(request, env);
+  if (pathname === "/logowanie" && (m === "GET" || m === "POST")) return login(request, env);
   if (pathname === "/wyloguj" && m === "GET") return logout(request, env);
   if (pathname !== "/panel" && pathname !== "/ustawienia" && pathname !== "/start") return null;
   if (pathname === "/start") return start();
