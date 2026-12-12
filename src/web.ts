@@ -72,7 +72,7 @@ const CSS = `
 .hero h1{font-family:'Bricolage Grotesque',system-ui,sans-serif;font-weight:800;font-size:32px;letter-spacing:-.02em;line-height:1;margin:6px 0 0}
 .hero .licz{font-family:'Bricolage Grotesque',system-ui,sans-serif;font-weight:800;font-size:32px;line-height:1;text-align:right}
 .hero a.wstecz{position:relative;display:inline-flex;align-items:center;gap:6px;color:var(--cream);text-decoration:none;min-height:44px;font-size:14px}
-.tresc{position:relative;margin-top:-62px;padding:0 14px calc(28px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:10px}
+.tresc{position:relative;margin-top:-14px;padding:0 14px calc(28px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:10px}
 .card{position:relative;background:var(--card);padding:18px;display:flex;flex-direction:column;gap:10px;min-width:0;color:var(--ink);text-decoration:none;clip-path:polygon(0 0,calc(100% - 18px) 0,100% 18px,100% 100%,0 100%)}
 a.card:active{background:#FAF8F3}
 .duzy{font-family:'Bricolage Grotesque',system-ui,sans-serif;font-weight:800;letter-spacing:-.03em;line-height:.92;font-size:46px}
@@ -404,8 +404,8 @@ async function saveSettings(request: Request, env: Env): Promise<Response> {
 // ---------- dane z Garmina ----------
 
 interface Akt { data: string; nazwa: string; typ: string; czasMin: number; km: number; wGore: number; srHr: number | null; maxHr: number | null }
-interface Noc { data: string; senH: number; ocena: number | null }
-interface Dzien { data: string; rhr: number | null }
+interface Noc { data: string; senH: number; ocena: number | null; potrzebaMin: number | null }
+interface Dzien { data: string; rhr: number | null; bb: number | null }
 interface Hrv { data: string; hrv: number | null; od: number | null; do: number | null }
 
 const BIEG = ["running", "trail_running", "treadmill_running", "track_running"];
@@ -456,10 +456,10 @@ async function pobierz(env: Env, dzis: string) {
   }));
   const noce: Noc[] = (Array.isArray(sen) ? sen : [])
     .filter((s: J) => s.sleepTimeSeconds > 0)
-    .map((s: J) => ({ data: s.calendarDate, senH: r1(s.sleepTimeSeconds / 3600), ocena: s.sleepScores?.overall?.value ?? null }))
+    .map((s: J) => ({ data: s.calendarDate, senH: r1(s.sleepTimeSeconds / 3600), ocena: s.sleepScores?.overall?.value ?? null, potrzebaMin: s.nextSleepNeed?.actual ?? null }))
     .sort((a: Noc, b: Noc) => a.data.localeCompare(b.data));
   const dniList: Dzien[] = ((dni as J)?.data ?? [])
-    .map((d: J) => ({ data: d.calendarDate, rhr: d.heartRate?.restingValue ?? null }))
+    .map((d: J) => ({ data: d.calendarDate, rhr: d.heartRate?.restingValue ?? null, bb: d.bodyBattery?.maxValue ?? null }))
     .sort((a: Dzien, b: Dzien) => a.data.localeCompare(b.data));
   const hrvList: Hrv[] = ((hrv as J)?.hrvSummaries ?? [])
     .map((h: J) => ({ data: h.calendarDate, hrv: h.lastNightAvg ?? null, od: h.baseline?.balancedLow ?? null, do: h.baseline?.balancedUpper ?? null }))
@@ -638,11 +638,11 @@ async function panel(env: Env): Promise<Response> {
     : "";
 
   const tresc = `
-<section class="card">
-  <span class="mono"><span class="kropka ${odp ? "" : "ok"}"></span>Dziś</span>
+<a class="card" href="/dzis">
+  <div style="display:flex;justify-content:space-between"><span class="mono"><span class="kropka ${odp ? "" : "ok"}"></span>Dziś</span><span class="mono">dlaczego →</span></div>
   <span class="disp" style="font-weight:600;font-size:34px;line-height:1.02">${odp ? "Odpoczynek." : "Trening wg planu."}</span>
   <p class="sub" style="font-size:14px">${odp ? `${esc(w.powody.join(" · "))}.` : "RHR, sen i jego ocena w normie."}${w.limit ? ` Limit tętna ${w.limit}.` : ""}</p>
-</section>
+</a>
 
 <section class="card">
   <div style="display:flex;justify-content:space-between"><span class="mono">Droga na szczyt</span><span class="mono">28 dni</span></div>
@@ -670,6 +670,45 @@ ${w.limit ? `<a class="card" href="/treningi" style="flex-direction:row;justify-
 
 <nav class="linki" style="padding:6px 4px"><a href="/ustawienia">Ustawienia</a><a href="/panel">Odśwież</a><a href="/wyloguj">Wyloguj</a></nav>`;
   return strona(env, "BIEGapka", { nad: nadDzis(dzis, w.faza), tytul: u.imie ? `BIEGapka · ${u.imie}` : "BIEGapka", prawo: w.dniDo != null && w.dniDo >= 0 ? [String(w.dniDo), u.miejsce || "dni do startu"] : undefined }, tresc);
+}
+
+/** Uzasadnienie decyzji „Dziś”: każde kryterium z wartością, progiem i wynikiem. */
+async function dzisStrona(env: Env): Promise<Response> {
+  const r = await dane(env);
+  if (r instanceof Response) return r;
+  const { d, w } = r;
+  const ost = w.ost, przed = d.noce[d.noce.length - 2];
+  const slaba = (n?: Noc) => !!n && (n.senH < 6 || (n.ocena != null && n.ocena < 60));
+  const k = (nazwa: string, wartosc: string, prog: string, zle: boolean | null) =>
+    `<div><div class="co"><b>${esc(nazwa)}</b><span>${esc(prog)}</span></div><span class="hr"${zle ? ' style="color:var(--bad)"' : ""}>${esc(wartosc)}</span><span class="mono" style="width:28px;text-align:right;font-size:17px;${zle ? "color:var(--bad)" : zle === false ? "color:var(--ok)" : ""}">${zle == null ? "–" : zle ? "✕" : "✓"}</span></div>`;
+  const kryteria = [
+    k("Tętno spoczynkowe", w.rd ? `${w.rd.rhr}` : "—", w.prog != null ? `odpoczynek od ${w.prog} bpm${r.u.rhrProg == null ? " (Twoja średnia + 5)" : ""}` : "brak progu", w.rd && w.prog != null ? (w.rd.rhr as number) >= w.prog : null),
+    k("Sen ostatniej nocy", ost ? `${liczba(ost.senH)} h` : "—", "odpoczynek poniżej 6 h", ost ? ost.senH < 6 : null),
+    k("Ocena snu", ost?.ocena != null ? `${ost.ocena}` : "—", "odpoczynek poniżej 60", ost?.ocena != null ? ost.ocena < 60 : null),
+    k("Dwie słabe noce z rzędu", slaba(ost) && slaba(przed) ? "tak" : "nie", "wtedy lżejszy cały tydzień", ost ? slaba(ost) && slaba(przed) : null),
+  ].join("");
+  const potrzeba = ost?.potrzebaMin ?? null;
+  const hrvZle = w.hd && w.hd.od != null && w.hd.hrv != null ? w.hd.hrv < w.hd.od : null;
+  const dzisBb = d.dni.filter((x) => x.bb != null).pop();
+  const odp = w.powody.length > 0;
+  const co = odp
+    ? `<li>Zamiast treningu spacer 30–45 minut w spokojnym tempie albo rozciąganie i mobilność.</li><li>Bez długiego i górskiego treningu dzisiaj.</li><li>Wcześniej do łóżka${potrzeba ? `: Garmin szacuje, że dziś potrzebujesz ok. ${hm(potrzeba)} snu` : ""}.</li>${slaba(ost) && slaba(przed) ? "<li>Dwie słabe noce z rzędu: zmniejsz obciążenie całego tygodnia.</li>" : ""}`
+    : `<li>Trening według planu.</li>${w.limit ? `<li>Pilnuj limitu ${w.limit}: gdy na podejściu tętno się do niego zbliża, przejdź do marszu.</li>` : ""}<li>Spokojny koniec: bez przyspieszania na ostatnich kilometrach.</li>`;
+  const tresc = `
+<section class="card">
+  <span class="mono"><span class="kropka ${odp ? "" : "ok"}"></span>Decyzja na dziś</span>
+  <span class="disp" style="font-weight:600;font-size:34px;line-height:1.02">${odp ? "Odpoczynek." : "Trening wg planu."}</span>
+  <p class="sub" style="font-size:14px">${odp ? "Wystarczy jedno niespełnione kryterium, żeby dzień był dniem odpoczynku. Tak działa ta zasada: lepiej odpuścić jeden trening niż złapać przemęczenie." : "Wszystkie kryteria spełnione."}</p>
+</section>
+<section class="card"><div style="display:flex;justify-content:space-between"><span class="mono">Kryterium</span><span class="mono">Dziś</span></div><div class="lista">${kryteria}</div></section>
+<section class="card"><span class="mono">Co to znaczy w praktyce</span><ul style="margin:0;padding-left:18px;display:flex;flex-direction:column;gap:6px">${co}</ul></section>
+<section class="card"><span class="mono">Dla kontekstu (nie decyduje)</span><div class="lista">
+  ${k("HRV z nocy", w.hd?.hrv != null ? `${w.hd.hrv}` : "—", w.hd && w.hd.od != null ? `baza ${w.hd.od}–${w.hd.do} ms` : "brak bazy", hrvZle)}
+  ${dzisBb ? k("Body Battery (max dziś)", `${dzisBb.bb}`, "energia według Garmina, 0–100", null) : ""}
+  ${potrzeba ? k("Potrzeba snu tej nocy", hm(potrzeba), "szacunek Garmina", null) : ""}
+</div></section>
+<p class="sub" style="padding:0 4px">Dane: Garmin, ostatnia noc i dzisiejszy poranek. Progi ustawisz w <a href="/ustawienia">Ustawieniach</a>.</p>`;
+  return strona(env, "BIEGapka · dziś", { nad: nadDzis(r.dzis, w.faza), tytul: "Dlaczego tak", wstecz: true }, tresc);
 }
 
 async function regeneracja(env: Env): Promise<Response> {
@@ -888,11 +927,12 @@ export async function webHandler(request: Request, env: Env): Promise<Response |
   const m = request.method;
   if (pathname === "/logowanie" && (m === "GET" || m === "POST")) return login(request, env);
   if (pathname === "/wyloguj" && m === "GET") return logout(request, env);
-  if (!["/panel", "/regeneracja", "/treningi", "/tlo", "/ustawienia", "/ustawienia/gpx", "/ustawienia/zdjecie", "/bieg", "/bieg/lista", "/start"].includes(pathname)) return null;
+  if (!["/panel", "/dzis", "/regeneracja", "/treningi", "/tlo", "/ustawienia", "/ustawienia/gpx", "/ustawienia/zdjecie", "/bieg", "/bieg/lista", "/start"].includes(pathname)) return null;
   if (pathname === "/start") return start();
   if (!(await sessionLogin(request, env))) return redirect("/start");
   if (pathname === "/panel" && m === "GET") return panel(env);
   if (pathname === "/regeneracja" && m === "GET") return regeneracja(env);
+  if (pathname === "/dzis" && m === "GET") return dzisStrona(env);
   if (pathname === "/treningi" && m === "GET") return treningi(env);
   if (pathname === "/tlo" && m === "GET") return tlo(env);
   if (pathname === "/ustawienia/zdjecie" && m === "POST") return saveZdjecie(request, env);
