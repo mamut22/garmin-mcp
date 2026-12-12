@@ -102,8 +102,6 @@ details summary{cursor:pointer;color:var(--soft);font-weight:500;min-height:32px
 a{color:var(--green)}
 `;
 
-const ZAWSZE = "M0 130 L0 104 L74 80 L128 100 L190 66 L250 96 L306 74 L356 98 L390 88 L390 130 Z";
-
 /** Sylwetka gór w nagłówku: z profilu GPX trasy, a bez niego rysowana. */
 function sylwetka(p: Profil | null): string {
   let tyl = "M0 130 L0 84 L46 52 L84 72 L150 18 L200 64 L244 38 L300 80 L338 54 L390 74 L390 130 Z";
@@ -112,7 +110,7 @@ function sylwetka(p: Profil | null): string {
     const pts = p.pkt.map(([k, e]) => `${((k / p.km) * 390).toFixed(1)} ${(96 - ((e - lo) / (hi - lo)) * 84).toFixed(1)}`);
     tyl = `M0 130 L${pts.join(" L")} L390 130 Z`;
   }
-  return `<svg class="gory" viewBox="0 0 390 130" preserveAspectRatio="none" aria-hidden="true"><path d="${tyl}" fill="#3A6C53" opacity=".92"/><path d="${ZAWSZE}" fill="#EFEAE0"/></svg>`;
+  return `<svg class="gory" viewBox="0 0 390 130" preserveAspectRatio="none" aria-hidden="true"><path d="${tyl}" fill="#3A6C53" opacity=".92"/></svg>`;
 }
 
 interface Glowka { nad: string; tytul: string; prawo?: [string, string]; wstecz?: boolean }
@@ -672,7 +670,7 @@ ${await kafelTrenera(env)}
 </a>
 
 <nav class="linki" style="padding:6px 4px"><a href="/ustawienia">Ustawienia</a><a href="/panel">Odśwież</a><a href="/wyloguj">Wyloguj</a></nav>`;
-  return strona(env, "BIEGapka", { nad: nadDzis(dzis, w.faza), tytul: u.imie ? `BIEGapka · ${u.imie}` : "BIEGapka", prawo: w.dniDo != null && w.dniDo >= 0 ? [String(w.dniDo), u.miejsce || "dni do startu"] : undefined }, tresc);
+  return strona(env, "BIEGapka", { nad: nadDzis(dzis, w.faza), tytul: u.imie || "BIEGapka", prawo: w.dniDo != null && w.dniDo >= 0 ? [String(w.dniDo), w.dniDo === 1 ? "dzień do startu" : "dni do startu"] : undefined }, tresc);
 }
 
 /** Uzasadnienie decyzji „Dziś”: każde kryterium z wartością, progiem i wynikiem. */
