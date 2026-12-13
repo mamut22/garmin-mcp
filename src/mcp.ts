@@ -7,6 +7,7 @@ import { garminGet, GarminError, type Query } from "./garmin";
 import { chunkRange, daySpan, MAX_CHUNK_DAYS, MAX_RANGE_DAYS, mergeChunks } from "./ranges";
 import { czytajSkrzynke, odpowiedz } from "./trener";
 import { wszystkiePomiary } from "./waga";
+import * as Z from "./zdrowko";
 
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD");
 const range = {
@@ -151,13 +152,13 @@ function buildServer(env: Env): McpServer {
   server.registerTool(
     "get_trener_wiadomosci",
     {
-      description: "BIEGapka: pytania i uwagi do trenera wpisane na stronie www, z odpowiedziami (jeśli są), ustawienia biegacza (bieg docelowy, data, limit tętna, progi), jego osobiste zasady dla trenera (ustawienia.zasady) oraz waga z 90 dni (Garmin i wpisy ręczne), jeśli biegacz włączył wagę. Wiadomości bez pola odpowiedz czekają na odpowiedź.",
+      description: "BIEGapka: pytania i uwagi do trenera wpisane na stronie www, z odpowiedziami (jeśli są), ustawienia biegacza (bieg docelowy, data, limit tętna, progi), jego osobiste zasady dla trenera (ustawienia.zasady) waga z 90 dni (Garmin i wpisy ręczne), jeśli biegacz włączył wagę, oraz Zdrówko (dzisiejsze suplementy: wzięte czy nie, harmonogram i pomiary ciśnienia z 14 dni, średnia z 30 dni), jeśli biegacz je włączył. Wiadomości bez pola odpowiedz czekają na odpowiedź.",
       inputSchema: { tylkoBezOdpowiedzi: z.boolean().default(false).describe("true = tylko wiadomości bez odpowiedzi") },
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
     (async (args: { tylkoBezOdpowiedzi?: boolean }) => {
       const lista = await czytajSkrzynke(env);
-      const ustawienia = await env.OAUTH_KV.get<{ wagaPokaz?: boolean; strefa?: string }>("biegapka:ustawienia", "json");
+      const ustawienia = await env.OAUTH_KV.get<{ wagaPokaz?: boolean; strefa?: string } & Z.UstZdrowka>("biegapka:ustawienia", "json");
       const wiadomosci = args.tylkoBezOdpowiedzi ? lista.filter((w) => !w.odpowiedz) : lista;
       let waga: unknown = "wyłączona przez biegacza: nie komentuj wagi";
       if (ustawienia?.wagaPokaz) {
@@ -165,7 +166,13 @@ function buildServer(env: Env): McpServer {
         const od = new Date(Date.parse(`${dzis}T12:00:00Z`) - 89 * 864e5).toISOString().slice(0, 10);
         waga = await wszystkiePomiary(env, od, dzis);
       }
-      return { content: [{ type: "text" as const, text: JSON.stringify({ ustawienia, waga, wiadomosci }, null, 1) }] };
+      let zdrowko: unknown = "wyłączone przez biegacza";
+      if (ustawienia?.zdrowkoPokaz) {
+        const dz = new Intl.DateTimeFormat("en-CA", { timeZone: ustawienia.strefa || "Europe/Warsaw" }).format(new Date());
+        const minus = (n: number) => new Date(Date.parse(`${dz}T12:00:00Z`) - n * 864e5).toISOString().slice(0, 10);
+        zdrowko = Z.podsumowanie(await Z.czytaj(env), ustawienia, dz, null, minus(13), minus(29));
+      }
+      return { content: [{ type: "text" as const, text: JSON.stringify({ ustawienia, waga, zdrowko, wiadomosci }, null, 1) }] };
     }) as never,
   );
   server.registerTool(
