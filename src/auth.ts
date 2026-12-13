@@ -176,10 +176,10 @@ async function callback(request: Request, env: Env): Promise<Response> {
 }
 
 export const authHandler = {
-  async fetch(request: Request, env: Env): Promise<Response> {
+  async fetch(request: Request, env: Env, ctx?: ExecutionContext): Promise<Response> {
     const { pathname } = new URL(request.url);
     try {
-      const web = await webHandler(request, env);
+      const web = await webHandler(request, env, ctx);
       if (web) return web;
       if (pathname === "/authorize" && request.method === "GET") return await showConsent(request, env);
       if (pathname === "/authorize" && request.method === "POST") return await approve(request, env);

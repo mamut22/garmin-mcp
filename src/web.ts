@@ -6,6 +6,8 @@ import { allowedLogin } from "./env";
 import { garminGet, GarminError } from "./garmin";
 import { czytajSkrzynke, dodajWiadomosc, MAX_DLUGOSC } from "./trener";
 import { dodajReczny, usunReczny, wszystkiePomiary, type Pomiar } from "./waga";
+import { zapytajClaude } from "./zywo";
+import { odpowiedz as zapiszOdpowiedz } from "./trener";
 
 const SESSION_COOKIE = "__Host-biegapka_sesja";
 const SESSION_TTL_S = 30 * 24 * 3600;
@@ -805,13 +807,50 @@ async function zapiszWage(request: Request, env: Env): Promise<Response> {
   return redirect("/waga");
 }
 
+// ---------- trener na żywo (Claude API) ----------
+
+/** Zwięzły kontekst dla trenera: ustawienia, zasady, ostatnie dane z Garmina, waga i wcześniejsze rozmowy. */
+async function kontekstTrenera(env: Env): Promise<string> {
+  const u = await readSettings(env);
+  const dzis = dzisW(u.strefa);
+  const l: string[] = [];
+  l.push(`Dziś: ${dzis}. Biegacz: ${u.imie || "—"}. Bieg docelowy: ${u.bieg}, start ${u.dataStartu}, ${u.dystansKm} km, ${u.przewyzszenieM} m w górę${u.limitH ? `, limit ${u.limitH} h` : ""}.`);
+  l.push(`Limit tętna z ustawień: ${u.limitHr ?? "brak"}. Próg RHR na odpoczynek: ${u.rhrProg ?? "średnia z 14 dni + 5"}.`);
+  l.push(`ZASADY BIEGACZA (nadrzędne):\n${u.zasady || "(brak — nie zakładaj niczego o zdrowiu tej osoby)"}`);
+  try {
+    const d = await pobierz(env, dzis);
+    const w = policz(u, dzis, d);
+    l.push(`Faza planu: ${w.faza}, dni do startu: ${w.dniDo ?? "—"}. Gotowość do startu ${w.gotowosc}% (${w.skladowe.map((k) => `${k.nazwa} ${k.proc}%: ${k.opis}`).join("; ")}).`);
+    l.push(`Decyzja panelu na dziś: ${w.powody.length ? `odpoczynek (${w.powody.join("; ")})` : "trening według planu"}.`);
+    const akt = d.aktywnosci.filter((a) => a.data >= plus(dzis, -13)).map((a) => `${a.data} ${NAZWY[a.typ] ?? a.typ}: ${a.czasMin} min, ${a.km} km, ${a.wGore} m w górę, HR śr. ${a.srHr ?? "-"} / max ${a.maxHr ?? "-"}`);
+    l.push(`Treningi z 14 dni (Garmin):\n${akt.join("\n") || "brak"}`);
+    l.push(`Sen 7 nocy (Garmin): ${d.noce.slice(-7).map((n) => `${n.data} ${n.senH} h, ocena ${n.ocena ?? "-"}`).join("; ") || "brak"}`);
+    l.push(`RHR 7 dni: ${d.dni.slice(-7).map((x) => `${x.data} ${x.rhr ?? "-"}`).join("; ") || "brak"}. Body Battery dziś: ${d.dni[d.dni.length - 1]?.bb ?? "-"}.`);
+    l.push(`HRV 7 nocy: ${d.hrv.slice(-7).map((h) => `${h.data} ${h.hrv ?? "-"}`).join("; ") || "brak"}${w.hd && w.hd.od != null ? ` (baza ${w.hd.od}–${w.hd.do})` : ""}.`);
+  } catch (err) {
+    l.push(`Dane z Garmina chwilowo niedostępne (${String((err as Error)?.message ?? err).slice(0, 100)}). Odpowiedz na podstawie ustawień i zasad, zaznacz brak danych.`);
+  }
+  if (u.wagaPokaz) {
+    const s = statyWagi(await wszystkiePomiary(env, plus(dzis, -89), dzis), dzis);
+    l.push(`Waga: ostatnia ${s.ost ? `${s.ost.kg} kg (${s.ost.data})` : "brak"}, średnia 7 dni ${s.sr7 != null ? r1(s.sr7) : "-"} kg, zmiana w 4 tygodnie ${s.zmiana != null ? r1(s.zmiana) : "-"} kg, cel ${u.wagaCel ?? "-"} kg.`);
+  } else l.push("Waga: wyłączona przez biegacza, nie komentuj wagi.");
+  const wczesniej = (await czytajSkrzynke(env)).filter((w) => w.odpowiedz).slice(-5);
+  if (wczesniej.length) l.push(`Wcześniejsze rozmowy (dla ciągłości):\n${wczesniej.map((w) => `[${w.kiedy.slice(0, 10)}] ${w.rodzaj}: ${w.tresc}\nTrener: ${w.odpowiedz}`).join("\n")}`);
+  return l.join("\n\n");
+}
+
+async function odpowiedzNaZywo(env: Env, id: string, pytanie: string): Promise<void> {
+  const tekst = await zapytajClaude(env, await kontekstTrenera(env), pytanie);
+  if (tekst) await zapiszOdpowiedz(env, id, tekst);
+}
+
 async function kafelTrenera(env: Env): Promise<string> {
   const lista = await czytajSkrzynke(env);
   const czeka = lista.filter((w) => !w.odpowiedz).length;
   const ostatnia = [...lista].reverse().find((w) => w.odpowiedz);
   return `<a class="card" href="/trener">
   <div style="display:flex;justify-content:space-between"><span class="mono">Trener</span><span class="mono">${czeka ? `${czeka} czeka` : "zapytaj →"}</span></div>
-  ${ostatnia ? `<span class="sub" style="font-size:14px;color:var(--ink);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden">${esc(ostatnia.odpowiedz)}</span>` : '<span class="disp" style="font-weight:600;font-size:22px;line-height:1.1">Masz pytanie albo uwagę?</span><span class="sub">Odpowiedź w ciągu godziny (6:00–22:00).</span>'}
+  ${ostatnia ? `<span class="sub" style="font-size:14px;color:var(--ink);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden">${esc(ostatnia.odpowiedz)}</span>` : `<span class="disp" style="font-weight:600;font-size:22px;line-height:1.1">Masz pytanie albo uwagę?</span><span class="sub">${env.ANTHROPIC_API_KEY ? "Odpowiedź po kilkunastu sekundach." : "Odpowiedź w ciągu godziny (6:00–22:00)."}</span>`}
 </a>`;
 }
 
@@ -819,8 +858,10 @@ async function trenerStrona(request: Request, env: Env, info = ""): Promise<Resp
   const lista = (await czytajSkrzynke(env)).slice().reverse();
   const token = await csrfFor(request);
   const czeka = lista.filter((w) => !w.odpowiedz).length;
+  const piszeTeraz = (w: { odpowiedz?: string; kiedy: string }) => !!env.ANTHROPIC_API_KEY && !w.odpowiedz && Date.now() - Date.parse(w.kiedy) < 90_000;
+  const pisze = lista.some(piszeTeraz);
   const watki = lista.map((w) => `<section class="card">
-  <div style="display:flex;justify-content:space-between;gap:8px"><span class="mono">${w.rodzaj === "uwaga" ? "Uwaga" : "Pytanie"} · ${esc(kiedyPl(w.kiedy))}</span>${w.odpowiedz ? "" : '<span class="mono" style="color:var(--warn)">czeka</span>'}</div>
+  <div style="display:flex;justify-content:space-between;gap:8px"><span class="mono">${w.rodzaj === "uwaga" ? "Uwaga" : "Pytanie"} · ${esc(kiedyPl(w.kiedy))}</span>${w.odpowiedz ? "" : piszeTeraz(w) ? '<span class="mono" style="color:var(--green)">trener pisze…</span>' : '<span class="mono" style="color:var(--warn)">czeka</span>'}</div>
   <p style="margin:0;white-space:pre-wrap">${esc(w.tresc)}</p>
   ${w.odpowiedz ? `<div style="border-top:1px solid var(--line);padding-top:10px;display:flex;flex-direction:column;gap:6px"><span class="mono" style="color:var(--green)">Trener · ${esc(kiedyPl(w.odpowiedzKiedy ?? w.kiedy))}</span><p style="margin:0;white-space:pre-wrap">${esc(w.odpowiedz)}</p></div>` : ""}
 </section>`).join("");
@@ -831,19 +872,22 @@ async function trenerStrona(request: Request, env: Env, info = ""): Promise<Resp
   <div style="display:flex;gap:18px"><label style="flex-direction:row;align-items:center;gap:8px"><input type="radio" name="rodzaj" value="pytanie" checked style="width:20px;height:20px;accent-color:var(--green)">Pytanie</label><label style="flex-direction:row;align-items:center;gap:8px"><input type="radio" name="rodzaj" value="uwaga" style="width:20px;height:20px;accent-color:var(--green)">Uwaga (np. ból, samopoczucie)</label></div>
   <textarea name="tresc" rows="5" maxlength="${MAX_DLUGOSC}" required placeholder="Np. Czy w niedzielę mogę zrobić 2 h w terenie po słabej nocy? / Biodro boli 3/10 po zbiegach."></textarea>
   <button type="submit">Wyślij</button>
-  <p class="sub">Odpowiedź pojawi się tutaj w ciągu godziny (6:00–22:00). Uwagi trener uwzględni też w poniedziałkowym planie. W nagłym przypadku zdrowotnym dzwoń pod 112, nie pisz tutaj.</p>
+  <p class="sub">${env.ANTHROPIC_API_KEY ? "Odpowiedź pojawi się tutaj po kilkunastu sekundach. Gdyby się nie udało, trener odpowie w ciągu godziny (6:00–22:00)." : "Odpowiedź pojawi się tutaj w ciągu godziny (6:00–22:00)."} Uwagi trener uwzględni też w poniedziałkowym planie. W nagłym przypadku zdrowotnym dzwoń pod 112, nie pisz tutaj.</p>
 </form>
 ${watki || '<p class="sub" style="padding:0 4px">Na razie pusto.</p>'}`;
-  return strona(env, "BIEGapka · trener", { nad: czeka ? `${czeka} wiadomości czeka na odpowiedź` : "Pytania i uwagi", tytul: "Trener", wstecz: true }, tresc);
+  const res = await strona(env, "BIEGapka · trener", { nad: czeka ? `${czeka} wiadomości czeka na odpowiedź` : "Pytania i uwagi", tytul: "Trener", wstecz: true }, tresc);
+  if (pisze) res.headers.set("Refresh", "5"); // strona sama się odświeża, aż odpowiedź będzie gotowa
+  return res;
 }
 
-async function wyslijDoTrenera(request: Request, env: Env): Promise<Response> {
+async function wyslijDoTrenera(request: Request, env: Env, ctx?: ExecutionContext): Promise<Response> {
   const f = await request.formData();
   if (String(f.get("csrf") ?? "") !== (await csrfFor(request))) return html("Błąd", '<p>Formularz wygasł. <a href="/trener">Spróbuj ponownie</a>.</p>', 400);
   const tresc = text(f.get("tresc"), MAX_DLUGOSC);
   if (!tresc) return trenerStrona(request, env, "Wiadomość jest pusta.");
   if ((await czytajSkrzynke(env)).filter((w) => !w.odpowiedz).length >= 20) return trenerStrona(request, env, "20 wiadomości czeka już na odpowiedź. Poczekaj na trenera.");
-  await dodajWiadomosc(env, f.get("rodzaj") === "uwaga" ? "uwaga" : "pytanie", tresc);
+  const w = await dodajWiadomosc(env, f.get("rodzaj") === "uwaga" ? "uwaga" : "pytanie", tresc);
+  if (env.ANTHROPIC_API_KEY && ctx) ctx.waitUntil(odpowiedzNaZywo(env, w.id, `${w.rodzaj === "uwaga" ? "Uwaga" : "Pytanie"}: ${w.tresc}`));
   return redirect("/trener?wyslano=1");
 }
 
@@ -1058,7 +1102,7 @@ function start(): Response {
 }
 
 /** Obsługuje ścieżki strony www. Zwraca null dla innych ścieżek. */
-export async function webHandler(request: Request, env: Env): Promise<Response | null> {
+export async function webHandler(request: Request, env: Env, ctx?: ExecutionContext): Promise<Response | null> {
   const { pathname } = new URL(request.url);
   const m = request.method;
   if (pathname === "/logowanie" && (m === "GET" || m === "POST")) return login(request, env);
@@ -1069,8 +1113,8 @@ export async function webHandler(request: Request, env: Env): Promise<Response |
   if (pathname === "/panel" && m === "GET") return panel(env);
   if (pathname === "/regeneracja" && m === "GET") return regeneracja(env);
   if (pathname === "/dzis" && m === "GET") return dzisStrona(env);
-  if (pathname === "/trener" && m === "GET") return trenerStrona(request, env, new URL(request.url).searchParams.get("wyslano") ? "Wysłano. Trener odpowie w ciągu godziny." : "");
-  if (pathname === "/trener" && m === "POST") return wyslijDoTrenera(request, env);
+  if (pathname === "/trener" && m === "GET") return trenerStrona(request, env, new URL(request.url).searchParams.get("wyslano") ? (env.ANTHROPIC_API_KEY ? "Wysłano. Trener pisze odpowiedź, strona odświeży się sama." : "Wysłano. Trener odpowie w ciągu godziny.") : "");
+  if (pathname === "/trener" && m === "POST") return wyslijDoTrenera(request, env, ctx);
   if (pathname === "/treningi" && m === "GET") return treningi(env);
   if (pathname === "/waga" && m === "GET") return wagaStrona(request, env);
   if (pathname === "/waga" && m === "POST") return zapiszWage(request, env);

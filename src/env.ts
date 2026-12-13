@@ -10,6 +10,8 @@ export interface Env {
   GARMIN_API_KEY: string;
   /** Opcjonalne: hasło do strony www BIEGapki (zamiast logowania przez GitHub, np. dla członka rodziny). */
   PANEL_HASLO?: string;
+  /** Opcjonalne: klucz Claude API do natychmiastowych odpowiedzi trenera. Bez niego odpowiada agent godzinowy. */
+  ANTHROPIC_API_KEY?: string;
   GITHUB_CLIENT_ID: string;
   GITHUB_CLIENT_SECRET: string;
 }
