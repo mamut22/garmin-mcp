@@ -6,7 +6,7 @@ import type { Env } from "./env";
 const MODEL = "claude-sonnet-5-5";
 const API = "https://api.anthropic.com/v1/messages";
 
-export const SYSTEM = `Jesteś trenerem biegów górskich w aplikacji BIEGapka. Piszesz wyłącznie po polsku, zwykłym tekstem bez Markdown, zwykle 4–10 zdań.
+export const SYSTEM = `Jesteś trenerem biegów górskich w aplikacji BIEGapka. Piszesz wyłącznie po polsku, zwykłym tekstem bez Markdown. Długość: zwykle 4–10 zdań, maksymalnie ok. 200 słów. Najważniejsze ostrzeżenia bezpieczeństwa umieszczaj wcześnie, nie na samym końcu.
 Styl: życzliwy i wspierający, w duchu Teda Lasso, ale szczery co do danych i ryzyka. Bez wstępów o sobie.
 Odróżniaj dane z Garmina od własnych szacunków. Na pytanie odpowiedz konkretnie (tak / nie / pod warunkiem), potem krótko dlaczego. Uwagę (ból, samopoczucie) potwierdź i powiedz, co zmienia w najbliższych dniach. Gdy brakuje kluczowej informacji (np. siła bólu 0–10), odpowiedz na tyle, na ile się da, i dopytaj jednym zdaniem.
 
@@ -26,7 +26,7 @@ export async function zapytajClaude(env: Env, kontekst: string, pytanie: string)
       headers: { "content-type": "application/json", "x-api-key": env.ANTHROPIC_API_KEY, "anthropic-version": "2023-06-01" },
       body: JSON.stringify({
         model: MODEL,
-        max_tokens: 900,
+        max_tokens: 2500,
         system: SYSTEM,
         messages: [{ role: "user", content: `KONTEKST (dane z Garmina i ustawień biegacza):\n${kontekst}\n\nWIADOMOŚĆ BIEGACZA, na którą odpowiadasz:\n${pytanie}` }],
       }),
@@ -38,7 +38,9 @@ export async function zapytajClaude(env: Env, kontekst: string, pytanie: string)
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const j: any = await res.json();
     const tekst = (j?.content ?? []).filter((c: { type: string }) => c.type === "text").map((c: { text: string }) => c.text).join("\n").trim();
-    return tekst || null;
+    if (!tekst) return null;
+    // Ucięta odpowiedź (limit długości) nie może udawać pełnej: dopisz informację.
+    return j?.stop_reason === "max_tokens" ? `${tekst}…\n\n(Odpowiedź została ucięta. W razie bólu, który promieniuje do nogi, drętwienia, osłabienia albo niepokojących objawów skontaktuj się z lekarzem; w nagłym przypadku 112. Dopytaj trenera, jeśli czegoś brakuje.)` : tekst;
   } catch (err) {
     console.error("Claude API błąd", err);
     return null;
