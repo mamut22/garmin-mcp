@@ -113,7 +113,7 @@ form{display:flex;flex-direction:column;gap:12px}label{display:flex;flex-directi
 input,textarea,select{font:inherit;padding:11px;border-radius:0;border:1px solid var(--line);background:#FBFAF6;color:var(--ink)}
 input[type=checkbox]{width:22px;height:22px;accent-color:var(--green)}
 button{font:inherit;font-weight:600;background:var(--ink);color:var(--cream);border:0;border-radius:0;padding:13px 16px;cursor:pointer}
-.glowny{gap:10px;padding-top:20px;padding-bottom:20px}.glowny .naglowek{display:flex;justify-content:space-between;align-items:center}.glowny .tytul{font-family:'Bricolage Grotesque',system-ui,sans-serif;font-weight:700;font-size:26px;line-height:1.05;letter-spacing:-.01em}
+.glowny{gap:10px;padding-top:36px;padding-bottom:20px;clip-path:polygon(0 20px,36% 20px,42% 9px,47% 15px,54% 2px,60% 13px,66% 6px,72% 16px,79% 0,86% 11px,91% 5px,96% 13px,100% 18px,100% 100%,0 100%)}.glowny .naglowek{display:flex;justify-content:space-between;align-items:center}.glowny .tytul{font-family:'Bricolage Grotesque',system-ui,sans-serif;font-weight:700;font-size:26px;line-height:1.05;letter-spacing:-.01em}
 .glowny .wiersz{display:flex;justify-content:space-between;align-items:flex-end;gap:12px}
 button.tog{display:flex;align-items:center;gap:8px;background:transparent;color:var(--ink);border:1px solid var(--line);padding:9px 12px;font-size:14px;white-space:nowrap}
 button.tog.ok{background:var(--green);color:var(--cream);border-color:var(--green)}
