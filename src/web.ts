@@ -62,7 +62,26 @@ function html(title: string, body: string, status = 200, headers: HeadersInit = 
 }
 
 // Wygląd „D”: górski nagłówek, białe kanciaste kafelki, trzy kroje pisma.
+// Znaki wodne kafelków: stylizowane sylwetki prawdziwych szczytów (nie dokładne profile).
+const SZCZYTY: [string, string, string][] = [
+  ["PRZEHYBA · 1175", "0,58 22,52 44,46 64,41 84,37 100,34 112,31 124,32 138,36 152,40 166,45 180,48", ""],
+  ["GIEWONT · 1894", "0,58 30,53 55,47 74,41 90,31 101,16 108,9 114,11 121,22 133,28 148,34 164,41 180,45", "<path d='M108 9V3M105.5 5H110.5'/>"],
+  ["TRZY KORONY · 982", "0,60 38,54 58,46 68,31 72,35 78,23 83,29 89,17 94,25 100,13 105,22 111,26 117,20 123,32 140,44 180,56", ""],
+  ["ŚNIEŻKA · 1603", "0,60 38,53 66,40 82,22 92,15 106,15 116,22 130,37 158,50 180,54", "<path d='M95 15V11H103V15M97 11V9H101V11'/>"],
+  ["BABIA GÓRA · 1725", "0,60 28,52 56,39 84,27 104,20 120,21 138,29 158,42 180,52", ""],
+  ["MATTERHORN · 4478", "0,62 38,57 66,49 88,33 100,13 105,7 111,12 118,25 132,33 150,40 180,50", ""],
+  ["FITZ ROY · 3405", "0,62 28,55 48,47 60,35 66,41 74,25 80,31 90,7 98,19 104,15 110,27 118,31 128,23 134,35 154,45 180,55", ""],
+];
+function znakWodny([nazwa, pkt, extra]: [string, string, string]): string {
+  const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='180' height='72' viewBox='0 0 180 72'><polygon points='${pkt} 180,64 0,64' fill='#F7F4EE'/><polyline points='${pkt}' fill='none' stroke='#DCD3C1' stroke-width='1.3' stroke-linejoin='miter'/><g fill='none' stroke='#DCD3C1' stroke-width='1.1'>${extra}</g><text x='178' y='71' text-anchor='end' font-family='monospace' font-size='6.5' letter-spacing='1' fill='#CFC6B2'>${nazwa}</text></svg>`;
+  return `url("data:image/svg+xml,${encodeURIComponent(svg).replace(/'/g, "%27")}")`;
+}
+const ZNAKI_CSS = SZCZYTY.map((g, i) => `.card:not(.glowny):nth-child(${SZCZYTY.length}n+${i + 1}){background-image:${znakWodny(g)}}`).join("\n");
+
 const CSS = `
+.card:not(.glowny){background-repeat:no-repeat;background-position:right 0 bottom 0;background-size:180px 72px}
+.kafle .card:not(.glowny){background-size:130px 52px}
+${ZNAKI_CSS}
 :root{color-scheme:light;--bg:#EFEAE0;--card:#FFFFFF;--ink:#1F221C;--muted:#6B6E64;--soft:#55584F;--line:#E6E1D5;--green:#2F5D46;--green2:#3A6C53;--cream:#F4F0E6;--accent:#F2B544;--bad:#C4452F;--ok:#2F7D4F;--warn:#B7791F}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Inter,system-ui,-apple-system,sans-serif;-webkit-font-smoothing:antialiased}
 .app{max-width:560px;margin:0 auto;min-height:100vh}
