@@ -46,7 +46,7 @@ function html(title: string, body: string, status = 200, headers: HeadersInit = 
 <meta name="theme-color" content="#2F5D46">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' fill='%232F5D46'/%3E%3Cpath d='M8 82 L36 36 L52 58 L70 22 L92 82 Z' fill='%23F4F0E6'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&family=IBM+Plex+Mono:wght@500&family=Inter:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&family=IBM+Plex+Mono:wght@500;600&family=Inter:wght@400;500;600&display=swap">
 <title>${esc(title)}</title><style>${CSS}</style></head><body><div class="app">${body}</div></body></html>`;
   return new Response(doc, {
     status,
@@ -81,6 +81,11 @@ const CSS = `
 .logo .bieg::before{content:"";position:absolute;right:100%;margin-right:4px;top:24%;width:15px;height:52%;background:linear-gradient(var(--accent),var(--accent)) right 0/100% 3px no-repeat,linear-gradient(var(--accent),var(--accent)) right 50%/66% 3px no-repeat,linear-gradient(var(--accent),var(--accent)) right 100%/38% 3px no-repeat}
 .logo .apka{font-weight:500;font-size:21px;letter-spacing:0;margin-left:3px;opacity:.9}
 .hero .kto{font-family:'Bricolage Grotesque',system-ui,sans-serif;font-weight:600;font-size:20px;line-height:1.1;margin-top:8px}
+.hero.zbiegiem{padding-bottom:156px}
+.hero .pkty{position:absolute;left:0;right:0;bottom:0;height:130px;pointer-events:none}
+.hero .pkt{position:absolute;transform:translate(-50%,50%)}
+.hero .pkt i{display:block;width:9px;height:9px;background:var(--accent);transform:rotate(45deg);box-shadow:0 0 0 2px rgba(31,58,44,.55)}
+.hero .pkt em{position:absolute;bottom:13px;left:50%;transform:translateX(-50%);font:600 9.5px 'IBM Plex Mono',ui-monospace,monospace;font-style:normal;color:var(--cream);white-space:nowrap;text-shadow:0 1px 4px rgba(0,0,0,.5)}
 .hero a.bieglink{position:absolute;left:0;right:0;bottom:0;height:130px;display:flex;align-items:flex-end;justify-content:space-between;gap:10px;padding:0 20px 30px;color:var(--cream);text-decoration:none;font-family:'IBM Plex Mono',ui-monospace,monospace;font-size:11px;letter-spacing:.12em;text-transform:uppercase;text-shadow:0 1px 6px rgba(0,0,0,.35)}
 .hero a.bieglink b{white-space:nowrap;font-weight:600;border-bottom:1px solid currentColor}
 .hero a.wstecz{position:relative;display:inline-flex;align-items:center;gap:6px;color:var(--cream);text-decoration:none;min-height:44px;font-size:14px}
@@ -90,6 +95,7 @@ a.card:active{background:#FAF8F3}
 .duzy{font-family:'Bricolage Grotesque',system-ui,sans-serif;font-weight:800;letter-spacing:-.03em;line-height:.92;font-size:46px}
 .duzy small{font-size:18px;font-weight:400;letter-spacing:0;margin-left:2px}
 .sub{color:var(--soft);font-size:13px;margin:0}
+.card .mono{font-size:11.5px;letter-spacing:.11em;color:#3F433A;font-weight:600}
 .kafle{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.kafle .card{min-height:128px}
 .skladowe{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;border-top:1px solid var(--line);padding-top:12px}
 .skladowe b{font-family:'Bricolage Grotesque',system-ui,sans-serif;font-weight:600;font-size:21px;display:block}
@@ -129,6 +135,18 @@ function sylwetka(p: Profil | null): string {
   return `<svg class="gory" viewBox="0 0 390 130" preserveAspectRatio="none" aria-hidden="true"><path d="${tyl}" fill="#3A6C53" opacity=".92"/></svg>`;
 }
 
+/** Punkty z ustawień (np. odżywcze) jako znaczniki na zielonym profilu w nagłówku. */
+function znacznikiPunktow(p: Profil | null, pk: Punkt[]): string {
+  if (!p || p.pkt.length <= 3 || !pk.length) return "";
+  const lo = p.min, hi = Math.max(p.max, lo + 1);
+  const znaki = pk.filter((q) => q.km > 0.3 && q.km < p.km - 0.3).map((q) => {
+    const najb = p.pkt.reduce((a, b) => (Math.abs(b[0] - q.km) < Math.abs(a[0] - q.km) ? b : a));
+    const y = 96 - ((najb[1] - lo) / (hi - lo)) * 84; // ta sama skala co sylwetka (130 px wysokości)
+    return `<span class="pkt" style="left:${((q.km / p.km) * 100).toFixed(2)}%;bottom:${(130 - y).toFixed(1)}px" title="${esc(`${q.nazwa}: ${q.km} km`)}"><i></i><em>${String(q.km).replace(".", ",")}</em></span>`;
+  });
+  return znaki.length ? `<div class="pkty" aria-hidden="true">${znaki.join("")}</div>` : "";
+}
+
 const LOGO = '<span class="logo" aria-label="BIEGapka"><span class="bieg">BIEG</span><span class="apka">apka</span></span>';
 
 interface Glowka { nad: string; tytul: string; prawo?: [string, string]; wstecz?: boolean | string; logo?: boolean; bieg?: string }
@@ -137,9 +155,10 @@ async function strona(env: Env, title: string, g: Glowka, tresc: string, status 
   const u = await readSettings(env);
   const profil = await env.OAUTH_KV.get<Profil>(PROFIL_KEY, "json");
   const foto = u.zdjecie ? `<img class="foto" src="/tlo?v=${esc(u.zdjecie)}" alt=""><div class="cien"></div>` : "";
-  const body = `<header class="hero">${foto}${sylwetka(profil)}
+  const body = `<header class="hero${g.bieg ? " zbiegiem" : ""}">${foto}${sylwetka(profil)}
   ${g.wstecz ? `<a class="wstecz" href="${typeof g.wstecz === "string" ? g.wstecz : "/panel"}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Wróć</a>` : ""}
   <div class="top"><div><span class="mono">${esc(g.nad)}</span>${g.logo ? `<h1>${LOGO}</h1>${g.tytul ? `<div class="kto">${esc(g.tytul)}</div>` : ""}` : `<h1>${esc(g.tytul)}</h1>`}</div>${g.prawo ? `<div><div class="licz">${esc(g.prawo[0])}</div><div class="mono" style="text-align:right">${esc(g.prawo[1])}</div></div>` : ""}</div>
+  ${g.bieg ? znacznikiPunktow(profil, punkty(u.punktyTxt).lista) : ""}
   ${g.bieg ? `<a class="bieglink" href="/bieg" aria-label="Szczegóły trasy i biegu"><span>${esc(g.bieg)}</span><b>Trasa →</b></a>` : ""}
 </header><main class="tresc">${tresc}</main>`;
   return html(title, body, status);
