@@ -10,13 +10,16 @@ export const DNI_PELNE = ["niedziela", "poniedziałek", "wtorek", "środa", "czw
 
 export type Pora = "rano" | "wieczor";
 export interface Cisnienie { id: string; pora: Pora; s: number; r: number; hr: number | null; kiedy: string }
-export interface DzienZ { suple: string[]; cis: Cisnienie[]; trening?: boolean | null }
+export interface DzienZ { suple: string[]; cis: Cisnienie[]; trening?: boolean | null; leki?: Record<string, string> } // leki: "Nazwa@10:00" -> kiedy odhaczone (ISO)
 export type Baza = Record<string, DzienZ>;
 
 export interface Suplement { nazwa: string; kiedy: "codziennie" | "trening" | number[] }
 
+export interface Lek { nazwa: string; godziny: string[]; od?: string; do?: string }
+
 export interface UstZdrowka {
   zdrowkoPokaz?: boolean;
+  lekiTxt?: string;
   suplementyTxt?: string;
   cisnienieDni?: number[];
   cisnieniePory?: "rano" | "wieczor" | "oba";
@@ -65,6 +68,41 @@ export function parseSuplementy(txt: string): { lista: Suplement[]; bledy: strin
     }
   }
   return { lista, bledy };
+}
+
+/** Linie „Nazwa; 10:00, 22:00; do 2026-12-31” (data końca opcjonalna, także „od RRRR-MM-DD”). */
+export function parseLeki(txt: string): { lista: Lek[]; bledy: string[] } {
+  const lista: Lek[] = [];
+  const bledy: string[] = [];
+  for (const [i, raw] of txt.split(/\r?\n/).entries()) {
+    const linia = raw.trim();
+    if (!linia) continue;
+    const [nazwaR, godzR = "", ...reszta] = linia.split(";");
+    const nazwa = nazwaR.trim().slice(0, 40);
+    if (!nazwa) { bledy.push(`leki, linia ${i + 1}: brak nazwy`); continue; }
+    const godziny = godzR.split(/[\s,]+/).filter(Boolean).map((g) => {
+      const m = g.match(/^(\d{1,2})[:.](\d{2})$/) ?? g.match(/^(\d{1,2})$/);
+      if (!m) return null;
+      const h = Number(m[1]), mi = Number(m[2] ?? 0);
+      return h <= 23 && mi <= 59 ? `${String(h).padStart(2, "0")}:${String(mi).padStart(2, "0")}` : null;
+    });
+    if (!godziny.length || godziny.some((g) => g == null)) { bledy.push(`leki, linia ${i + 1}: podaj godziny, np. 10:00, 22:00`); continue; }
+    const lek: Lek = { nazwa, godziny: [...new Set(godziny as string[])].sort() };
+    for (const r of reszta) {
+      const m = r.trim().toLowerCase().match(/^(od|do)\s+(\d{4}-\d{2}-\d{2})$/);
+      if (m) lek[m[1] as "od" | "do"] = m[2];
+      else if (r.trim()) bledy.push(`leki, linia ${i + 1}: nie rozumiem „${r.trim()}” (np. do 2026-12-31)`);
+    }
+    lista.push(lek);
+  }
+  return { lista, bledy };
+}
+
+export const lekAktywny = (l: Lek, data: string) => (!l.od || data >= l.od) && (!l.do || data <= l.do);
+export const kluczDawki = (l: Lek, g: string) => `${l.nazwa}@${g}`;
+/** Dawki na dany dzień: lek + godzina + czy odhaczona. */
+export function dawki(u: UstZdrowka, d: DzienZ | undefined, data: string) {
+  return parseLeki(u.lekiTxt ?? "").lista.filter((l) => lekAktywny(l, data)).flatMap((l) => l.godziny.map((g) => ({ lek: l, godz: g, wzieta: d?.leki?.[kluczDawki(l, g)] ?? null })));
 }
 
 export const opisKiedy = (s: Suplement) => s.kiedy === "codziennie" ? "codziennie" : s.kiedy === "trening" ? "w dni treningowe" : s.kiedy.map((d) => DNI[d]).join(", ");
@@ -136,6 +174,7 @@ export function podsumowanie(baza: Baza, u: UstZdrowka, dzis: string, treningDzi
       dzienPomiaruCisnienia: dzienPomiaru(u, dzis),
       poryPomiaru: dzienPomiaru(u, dzis) ? poryPomiaru(u) : [],
       pomiaryDzis: d.cis.map(({ pora, s, r, hr }) => ({ pora, s, r, hr })),
+      leki: dawki(u, d, dzis).map((x) => ({ nazwa: x.lek.nazwa, godzina: x.godz, wziety: !!x.wzieta, kiedyOdhaczony: x.wzieta })),
     },
     harmonogramCisnienia: `${(u.cisnienieDni ?? []).map((x) => DNI[x]).join(", ") || "brak"}; ${poryPomiaru(u).map((p) => NAZWA_PORY[p]).join(" i ")}`,
     cisnienie14dni: Object.entries(baza).filter(([k]) => k >= od14 && k <= dzis).flatMap(([data, v]) => v.cis.map((p) => ({ data, pora: p.pora, s: p.s, r: p.r, hr: p.hr }))),

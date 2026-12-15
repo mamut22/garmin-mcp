@@ -81,6 +81,8 @@ const CSS = `
 .logo .bieg::before{content:"";position:absolute;right:100%;margin-right:4px;top:24%;width:15px;height:52%;background:linear-gradient(var(--accent),var(--accent)) right 0/100% 3px no-repeat,linear-gradient(var(--accent),var(--accent)) right 50%/66% 3px no-repeat,linear-gradient(var(--accent),var(--accent)) right 100%/38% 3px no-repeat}
 .logo .apka{font-weight:500;font-size:21px;letter-spacing:0;margin-left:3px;opacity:.9}
 .hero .kto{font-family:'Bricolage Grotesque',system-ui,sans-serif;font-weight:600;font-size:20px;line-height:1.1;margin-top:8px}
+.hero a.bieglink{position:absolute;left:0;right:0;bottom:0;height:130px;display:flex;align-items:flex-end;justify-content:space-between;gap:10px;padding:0 20px 30px;color:var(--cream);text-decoration:none;font-family:'IBM Plex Mono',ui-monospace,monospace;font-size:11px;letter-spacing:.12em;text-transform:uppercase;text-shadow:0 1px 6px rgba(0,0,0,.35)}
+.hero a.bieglink b{white-space:nowrap;font-weight:600;border-bottom:1px solid currentColor}
 .hero a.wstecz{position:relative;display:inline-flex;align-items:center;gap:6px;color:var(--cream);text-decoration:none;min-height:44px;font-size:14px}
 .tresc{position:relative;margin-top:-14px;padding:0 14px calc(28px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:10px}
 .card{position:relative;background:var(--card);padding:18px;display:flex;flex-direction:column;gap:10px;min-width:0;color:var(--ink);text-decoration:none;clip-path:polygon(0 0,calc(100% - 18px) 0,100% 18px,100% 100%,0 100%)}
@@ -105,6 +107,8 @@ form{display:flex;flex-direction:column;gap:12px}label{display:flex;flex-directi
 input,textarea,select{font:inherit;padding:11px;border-radius:0;border:1px solid var(--line);background:#FBFAF6;color:var(--ink)}
 input[type=checkbox]{width:22px;height:22px;accent-color:var(--green)}
 button{font:inherit;font-weight:600;background:var(--ink);color:var(--cream);border:0;border-radius:0;padding:13px 16px;cursor:pointer}
+.glowny{gap:10px;padding-top:20px;padding-bottom:20px}.glowny .naglowek{display:flex;justify-content:space-between;align-items:center}.glowny .tytul{font-family:'Bricolage Grotesque',system-ui,sans-serif;font-weight:700;font-size:26px;line-height:1.05;letter-spacing:-.01em}
+.glowny .wiersz{display:flex;justify-content:space-between;align-items:flex-end;gap:12px}
 button.tog{display:flex;align-items:center;gap:8px;background:transparent;color:var(--ink);border:1px solid var(--line);padding:9px 12px;font-size:14px;white-space:nowrap}
 button.tog.ok{background:var(--green);color:var(--cream);border-color:var(--green)}
 .lista .co span.ocena-norma{color:var(--green)}.lista .co span.ocena-podwyzszone{color:var(--warn)}.lista .co span.ocena-pilne{color:var(--bad);font-weight:600}
@@ -127,15 +131,16 @@ function sylwetka(p: Profil | null): string {
 
 const LOGO = '<span class="logo" aria-label="BIEGapka"><span class="bieg">BIEG</span><span class="apka">apka</span></span>';
 
-interface Glowka { nad: string; tytul: string; prawo?: [string, string]; wstecz?: boolean; logo?: boolean }
+interface Glowka { nad: string; tytul: string; prawo?: [string, string]; wstecz?: boolean | string; logo?: boolean; bieg?: string }
 /** Cała strona: górski nagłówek (zdjęcie + sylwetka z GPX) i treść w kafelkach. */
 async function strona(env: Env, title: string, g: Glowka, tresc: string, status = 200): Promise<Response> {
   const u = await readSettings(env);
   const profil = await env.OAUTH_KV.get<Profil>(PROFIL_KEY, "json");
   const foto = u.zdjecie ? `<img class="foto" src="/tlo?v=${esc(u.zdjecie)}" alt=""><div class="cien"></div>` : "";
   const body = `<header class="hero">${foto}${sylwetka(profil)}
-  ${g.wstecz ? '<a class="wstecz" href="/panel"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Wróć</a>' : ""}
+  ${g.wstecz ? `<a class="wstecz" href="${typeof g.wstecz === "string" ? g.wstecz : "/panel"}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Wróć</a>` : ""}
   <div class="top"><div><span class="mono">${esc(g.nad)}</span>${g.logo ? `<h1>${LOGO}</h1>${g.tytul ? `<div class="kto">${esc(g.tytul)}</div>` : ""}` : `<h1>${esc(g.tytul)}</h1>`}</div>${g.prawo ? `<div><div class="licz">${esc(g.prawo[0])}</div><div class="mono" style="text-align:right">${esc(g.prawo[1])}</div></div>` : ""}</div>
+  ${g.bieg ? `<a class="bieglink" href="/bieg" aria-label="Szczegóły trasy i biegu"><span>${esc(g.bieg)}</span><b>Trasa →</b></a>` : ""}
 </header><main class="tresc">${tresc}</main>`;
   return html(title, body, status);
 }
@@ -234,6 +239,7 @@ interface Ustawienia {
   wagaCel: number | null; // kg, puste = bez celu
   // Zdrówko: suplementy i ciśnienie
   zdrowkoPokaz: boolean;
+  lekiTxt: string; // „Nazwa; 10:00, 22:00; do RRRR-MM-DD” w liniach
   suplementyTxt: string; // „Nazwa; codziennie | trening | pon, śr, sob” w liniach
   cisnienieDni: number[]; // 0 = nd … 6 = sob
   cisnieniePory: "rano" | "wieczor" | "oba";
@@ -244,7 +250,7 @@ const DOMYSLNE: Ustawienia = {
   tygGodz: null, tygPrzewM: null, najdlGodz: null, najdlPrzewM: null, strefa: "Europe/Warsaw",
   linkStrony: "", linkRegulamin: "", godzinaStartu: "", limitH: null, punktyTxt: "", obowiazkoweTxt: "", zalecaneTxt: "", miejsce: "", zdjecie: "",
   zasady: "", wagaPokaz: false, wagaCel: null,
-  zdrowkoPokaz: false, suplementyTxt: "", cisnienieDni: [], cisnieniePory: "oba",
+  zdrowkoPokaz: false, lekiTxt: "", suplementyTxt: "", cisnienieDni: [], cisnieniePory: "oba",
 };
 const ZDJECIE_KEY = "biegapka:zdjecie";
 const PROFIL_KEY = "biegapka:profil";
@@ -346,7 +352,8 @@ ${saved ? '<p class="note">Zapisano. <a href="/panel">Przejdź do panelu</a></p>
     <p class="sub">Pomiary z wagi Garmin albo wpisane w Garmin Connect pojawiają się same. Możesz też wpisywać wagę tutaj: <a href="/waga">Waga</a>.</p>
   </details>
   <details${u.zdrowkoPokaz ? " open" : ""}><summary>Zdrówko: suplementy i ciśnienie</summary>
-    <label style="flex-direction:row;align-items:center;gap:10px"><input type="checkbox" name="zdrowkoPokaz" value="1"${u.zdrowkoPokaz ? " checked" : ""}>Pokazuj Zdrówko na panelu</label>
+    <label style="flex-direction:row;align-items:center;gap:10px"><input type="checkbox" name="zdrowkoPokaz" value="1"${u.zdrowkoPokaz ? " checked" : ""}>Włącz Zdrówko (stan na ekranie głównym, przypomnienia, dane dla trenera)</label>
+    <label>Leki: jeden w linii, „Nazwa; godziny; do data”. Data końca jest opcjonalna.<textarea name="lekiTxt" rows="3" maxlength="1000" placeholder="Lek przeciwzapalny; 10:00, 22:00; do 2026-12-31">${esc(u.lekiTxt)}</textarea></label>
     <label>Suplementy: jeden w linii, „Nazwa; kiedy”. Kiedy: codziennie, trening (tylko w dni treningowe) albo dni tygodnia, np. pon, śr, sob.<textarea name="suplementyTxt" rows="5" maxlength="1500" placeholder="Magnez; codziennie&#10;Witamina D; codziennie&#10;Białko; trening">${esc(u.suplementyTxt)}</textarea></label>
     <fieldset style="border:0;padding:0;margin:0;display:flex;flex-direction:column;gap:8px"><legend class="sub" style="margin-bottom:6px">Dni pomiaru ciśnienia</legend>
       <div style="display:flex;flex-wrap:wrap;gap:6px 14px">${[1, 2, 3, 4, 5, 6, 0].map((d) => `<label style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" name="cisnienieDni" value="${d}"${u.cisnienieDni.includes(d) ? " checked" : ""}>${Z.DNI[d]}</label>`).join("")}</div>
@@ -431,6 +438,7 @@ async function saveSettings(request: Request, env: Env): Promise<Response> {
     wagaCel: num(f.get("wagaCel"), 30, 250),
     zdrowkoPokaz: f.get("zdrowkoPokaz") === "1",
     suplementyTxt: text(f.get("suplementyTxt"), 1500),
+    lekiTxt: text(f.get("lekiTxt"), 1000),
     cisnienieDni: [...new Set(f.getAll("cisnienieDni").map((x) => Number(x)).filter((x) => Number.isInteger(x) && x >= 0 && x <= 6))].sort(),
     cisnieniePory: (["rano", "wieczor", "oba"] as const).find((x) => x === f.get("cisnieniePory")) ?? "oba",
   };
@@ -443,6 +451,7 @@ async function saveSettings(request: Request, env: Env): Promise<Response> {
   if (String(f.get("rhrProg") ?? "").trim() && u.rhrProg == null) braki.push("próg RHR (30–120)");
   if (String(f.get("wagaCel") ?? "").trim() && u.wagaCel == null) braki.push("cel wagi (30–250 kg)");
   for (const b of Z.parseSuplementy(u.suplementyTxt).bledy) braki.push(`suplementy, ${b}`);
+  for (const b of Z.parseLeki(u.lekiTxt).bledy) braki.push(b);
   if ((text(f.get("linkStrony"), 500) && !u.linkStrony) || (text(f.get("linkRegulamin"), 500) && !u.linkRegulamin)) braki.push("linki muszą zaczynać się od https://");
   const zlePunkty = punkty(u.punktyTxt).bledne;
   if (zlePunkty.length) braki.push(`punkty (linie: ${zlePunkty.join(", ")}) w formacie „Nazwa; km; h:mm”`);
@@ -671,7 +680,7 @@ ${znak(0.5, "50%")}${znak(0.8, "80%")}
 <rect x="${(x - 7).toFixed(1)}" y="${(y - 7).toFixed(1)}" width="14" height="14" transform="rotate(45 ${x.toFixed(1)} ${y.toFixed(1)})" fill="var(--accent)" stroke="var(--ink)" stroke-width="2"/></svg>`;
 }
 
-async function panel(env: Env): Promise<Response> {
+async function treningStrona(env: Env): Promise<Response> {
   const r = await dane(env);
   if (r instanceof Response) return r;
   const { u, dzis, d, w } = r;
@@ -712,11 +721,7 @@ async function panel(env: Env): Promise<Response> {
 
 ${w.limit ? `<a class="card" href="/treningi" style="flex-direction:row;justify-content:space-between;align-items:center"><span style="display:flex;flex-direction:column;gap:2px"><span class="mono">Limit tętna ${w.limit} · 28 dni</span><span>najwyżej ${maxHr} bpm</span></span><span class="duzy" style="font-size:34px${w.przekroczenia.length ? ";color:var(--bad)" : ""}">${w.przekroczenia.length}×</span></a>` : `<a class="card" href="/treningi"><span class="mono">Treningi · 28 dni</span><span>${d.aktywnosci.length} aktywności</span></a>`}
 
-${u.zdrowkoPokaz ? await kafelZdrowka(env, u, dzis, d.aktywnosci) : ""}
-
 ${u.wagaPokaz ? await kafelWagi(env, u, dzis) : ""}
-
-${await kafelTrenera(env)}
 
 <a class="card" href="/bieg">
   <div style="display:flex;justify-content:space-between;gap:8px"><span class="mono">Bieg docelowy</span><span class="mono">${esc(u.dataStartu.split("-").reverse().slice(0, 2).join("."))}${u.godzinaStartu ? ` · ${esc(u.godzinaStartu)}` : ""}</span></div>
@@ -725,8 +730,31 @@ ${await kafelTrenera(env)}
   <div class="sub" style="display:flex;flex-wrap:wrap;gap:6px 16px"><span><b style="color:var(--ink)">${u.dystansKm}</b> km</span><span><b style="color:var(--ink)">${u.przewyzszenieM}</b> m</span>${u.limitH ? `<span><b style="color:var(--ink)">${liczba(u.limitH, u.limitH % 1 ? 1 : 0)}</b> h limit</span>` : ""}${obow.length ? `<span>sprzęt <b style="color:var(--ink)">${obow.filter((x) => spak.has(x)).length}/${obow.length}</b></span>` : ""}</div>
 </a>
 
+<nav class="linki" style="padding:6px 4px"><a href="/ustawienia">Ustawienia</a><a href="/trening">Odśwież</a></nav>`;
+  return strona(env, "BIEGapka · trening", { nad: nadDzis(dzis, w.faza), tytul: "Trening wg planu", wstecz: true }, tresc);
+}
+
+/** Ekran główny: trzy kafelki prowadzące dalej, bieg w nagłówku. */
+async function panel(env: Env): Promise<Response> {
+  const r = await dane(env);
+  if (r instanceof Response) return r;
+  const { u, dzis, d, w } = r;
+  const odp = w.powody.length > 0;
+  const ost = w.ost;
+  const tresc = `
+<a class="card glowny" href="/trening">
+  <div class="naglowek"><span class="mono">1 · Trening wg planu</span><span class="mono">dalej →</span></div>
+  <div class="wiersz"><span class="tytul"><span class="kropka ${odp ? "" : "ok"}"></span>Dziś: ${odp ? "odpoczynek" : "trening"}</span><span class="duzy" style="font-size:54px">${w.gotowosc}<small style="font-size:24px;color:#9A9C93">%</small></span></div>
+  <span class="sub">${odp ? `${esc(w.powody.join(" · "))}.` : "RHR, sen i jego ocena w normie."} Gotowość do startu ${w.gotowosc}%${w.faza !== "—" ? `, faza: ${esc(w.faza)}` : ""}.</span>
+  <div class="sub" style="display:flex;flex-wrap:wrap;gap:4px 14px"><span>sen <b style="color:var(--ink)">${ost ? liczba(ost.senH) : "—"} h</b></span><span>RHR <b style="color:var(--ink)">${w.rd?.rhr ?? "—"}</b></span><span>HRV <b style="color:var(--ink)">${w.hd?.hrv ?? "—"}</b></span><span>tydzień <b style="color:var(--ink)">${liczba(w.tygodnie[3].godz)} h</b></span>${w.limit ? `<span>limit ${w.limit}: <b style="color:${w.przekroczenia.length ? "var(--bad)" : "var(--ink)"}">${w.przekroczenia.length}×</b></span>` : ""}</div>
+</a>
+${await kafelZdrowka(env, u, dzis, d.aktywnosci)}
+${await kafelTrenera(env)}
 <nav class="linki" style="padding:6px 4px"><a href="/ustawienia">Ustawienia</a><a href="/panel">Odśwież</a><a href="/wyloguj">Wyloguj</a></nav>`;
-  return strona(env, "BIEGapka", { nad: nadDzis(dzis, w.faza), tytul: u.imie, logo: true, prawo: w.dniDo != null && w.dniDo >= 0 ? [String(w.dniDo), w.dniDo === 1 ? "dzień do startu" : "dni do startu"] : undefined }, tresc);
+  const data = u.dataStartu ? u.dataStartu.split("-").reverse().slice(0, 2).join(".") : "";
+  const maKm = u.dystansKm && new RegExp(`\\b${u.dystansKm}\\s*km`, "i").test(u.bieg); // „Dziki Groń 65 km” ma już dystans w nazwie
+  const bieg = [u.bieg, data, u.dystansKm && !maKm ? `${u.dystansKm} km` : "", u.przewyzszenieM ? `${u.przewyzszenieM} m` : ""].filter(Boolean).join(" · ");
+  return strona(env, "BIEGapka", { nad: nadDzis(dzis, w.faza), tytul: u.imie, logo: true, bieg, prawo: w.dniDo != null && w.dniDo >= 0 ? [String(w.dniDo), w.dniDo === 1 ? "dzień do startu" : "dni do startu"] : undefined }, tresc);
 }
 
 /** Uzasadnienie decyzji „Dziś”: każde kryterium z wartością, progiem i wynikiem. */
@@ -765,7 +793,7 @@ async function dzisStrona(env: Env): Promise<Response> {
   ${potrzeba ? k("Potrzeba snu tej nocy", hm(potrzeba), "szacunek Garmina", null) : ""}
 </div></section>
 <p class="sub" style="padding:0 4px">Dane: Garmin, ostatnia noc i dzisiejszy poranek. Progi ustawisz w <a href="/ustawienia">Ustawieniach</a>.</p>`;
-  return strona(env, "BIEGapka · dziś", { nad: nadDzis(r.dzis, w.faza), tytul: "Dlaczego tak", wstecz: true }, tresc);
+  return strona(env, "BIEGapka · dziś", { nad: nadDzis(r.dzis, w.faza), tytul: "Dlaczego tak", wstecz: "/trening" }, tresc);
 }
 
 const kiedyPl = (iso: string) => new Intl.DateTimeFormat("pl-PL", { timeZone: "Europe/Warsaw", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
@@ -816,7 +844,7 @@ ${wykres}</section>
 </form>
 ${lista ? `<section class="card"><span class="mono">Ostatnie pomiary</span><div class="lista">${lista}</div></section>` : ""}
 ${u.wagaPokaz ? "" : '<p class="sub" style="padding:0 4px">Kafelek wagi na panelu jest wyłączony. Włączysz go w <a href="/ustawienia">Ustawieniach</a>.</p>'}`;
-  return strona(env, "BIEGapka · waga", { nad: "Ostatnie 90 dni · Garmin i wpisy", tytul: "Waga", wstecz: true }, tresc);
+  return strona(env, "BIEGapka · waga", { nad: "Ostatnie 90 dni · Garmin i wpisy", tytul: "Waga", wstecz: "/trening" }, tresc);
 }
 
 async function zapiszWage(request: Request, env: Env): Promise<Response> {
@@ -858,16 +886,36 @@ async function kafelZdrowka(env: Env, u: Ustawienia, dzis: string, akt: Akt[]): 
   const trening = dz.trening ?? treningZAktywnosci(akt, dzis).length > 0;
   const sup = Z.parseSuplementy(u.suplementyTxt).lista.filter((x) => Z.naDzis(x, dzis, trening));
   const wziete = sup.filter((x) => dz.suple.includes(x.nazwa)).length;
+  const dawki = Z.dawki(u, dz, dzis);
+  const teraz = godzinaTeraz(u.strefa);
+  const zalegla = dawki.filter((x) => !x.wzieta && x.godz <= teraz);
+  const nastepna = dawki.find((x) => !x.wzieta && x.godz > teraz);
   const pomiar = Z.dzienPomiaru(u, dzis);
   const pory = Z.poryPomiaru(u);
   const cisLinia = pomiar
-    ? `Ciśnienie dziś: ${pory.map((p) => `${Z.NAZWA_PORY[p]} ${dz.cis.some((c) => c.pora === p) ? "✓" : "–"}`).join(" · ")}`
-    : (() => { const n = Z.nastepnyPomiar(u, dzis); return n ? `Ciśnienie: następny pomiar ${n}` : "Ciśnienie: brak harmonogramu"; })();
+    ? `ciśnienie: ${pory.map((p) => `${Z.NAZWA_PORY[p]} ${dz.cis.some((c) => c.pora === p) ? "✓" : "–"}`).join(" · ")}`
+    : (() => { const n = Z.nastepnyPomiar(u, dzis); return n ? `ciśnienie: następny pomiar ${n}` : ""; })();
   const pilne = dz.cis.some((c) => Z.ocenaCisnienia(c.s, c.r) === "pilne");
-  return `<a class="card" href="/zdrowko" style="flex-direction:row;justify-content:space-between;align-items:center;gap:12px">
-  <span style="display:flex;flex-direction:column;gap:2px"><span class="mono">Zdrówko · suplementy</span><span class="sub"${pilne ? ' style="color:var(--bad);font-weight:600"' : ""}>${pilne ? "Bardzo wysokie ciśnienie: skontaktuj się z lekarzem" : esc(cisLinia)}</span></span>
-  <span class="duzy" style="font-size:34px">${sup.length ? `${wziete}<small>/${sup.length}</small>` : "—"}</span>
+  const pusto = !u.zdrowkoPokaz || (!sup.length && !dawki.length && !(u.cisnienieDni ?? []).length);
+  const czesci = [
+    dawki.length ? `<span>leki <b style="color:${zalegla.length ? "var(--bad)" : "var(--ink)"}">${dawki.filter((x) => x.wzieta).length}/${dawki.length}</b></span>` : "",
+    sup.length ? `<span>suplementy <b style="color:var(--ink)">${wziete}/${sup.length}</b></span>` : "",
+    cisLinia ? `<span>${esc(cisLinia)}</span>` : "",
+  ].filter(Boolean).join("");
+  const glowne = pilne ? "Bardzo wysokie ciśnienie: skontaktuj się z lekarzem"
+    : zalegla.length ? `Pora na lek: ${esc(zalegla.map((x) => `${x.lek.nazwa} ${x.godz}`).join(", "))}`
+    : nastepna ? `Następny lek: ${esc(nastepna.lek.nazwa)} o ${nastepna.godz}`
+    : pusto ? "Leki, suplementy i ciśnienie" : "Na dziś wszystko w porządku ✓";
+  return `<a class="card glowny" href="/zdrowko">
+  <div class="naglowek"><span class="mono">2 · Zdrówko</span><span class="mono">dalej →</span></div>
+  <span class="tytul"${pilne || zalegla.length ? ' style="color:var(--bad)"' : ""}>${glowne}</span>
+  ${pusto ? `<span class="sub">${u.zdrowkoPokaz ? "Dodaj leki, suplementy i dni pomiaru ciśnienia" : "Włącz Zdrówko i dodaj leki, suplementy oraz dni pomiaru ciśnienia"} w Ustawieniach → Zdrówko.</span>` : `<div class="sub" style="display:flex;flex-wrap:wrap;gap:4px 14px">${czesci}</div>`}
 </a>`;
+}
+
+/** Godzina „HH:MM” w strefie biegacza. */
+function godzinaTeraz(strefa: string): string {
+  return new Intl.DateTimeFormat("en-GB", { timeZone: strefa, hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date());
 }
 
 async function zdrowkoStrona(request: Request, env: Env, info = ""): Promise<Response> {
@@ -897,6 +945,16 @@ async function zdrowkoStrona(request: Request, env: Env, info = ""): Promise<Res
       ${nieDzis.length ? `<p class="sub">Dziś nie: ${nieDzis.map((x) => `${esc(x.nazwa)} (${esc(Z.opisKiedy(x))})`).join(", ")}.</p>` : ""}`
     : '<p class="sub">Nie masz jeszcze listy suplementów. Dodaj ją w <a href="/ustawienia">Ustawieniach</a> → Zdrówko.</p>';
 
+  const dawki = Z.dawki(u, dz, dzis);
+  const teraz = godzinaTeraz(u.strefa);
+  const godzOdhaczenia = (iso: string) => new Intl.DateTimeFormat("pl-PL", { timeZone: u.strefa, hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
+  const lekiHtml = dawki.length ? `<section class="card">
+  <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:8px"><span class="mono">Leki · dziś</span><span class="duzy" style="font-size:34px">${dawki.filter((x) => x.wzieta).length}<small>/${dawki.length}</small></span></div>
+  <form method="post" action="/zdrowko" class="lista">${ukryte}<input type="hidden" name="akcja" value="lek">${dawki.map((x) => {
+    const stan = x.wzieta ? `wzięty o ${godzOdhaczenia(x.wzieta)}` : x.godz <= teraz ? "pora minęła, jeszcze nie odhaczony" : "zaplanowany";
+    return `<div><div class="co"><b>${x.godz} · ${esc(x.lek.nazwa)}</b><span${!x.wzieta && x.godz <= teraz ? ' style="color:var(--bad)"' : ""}>${stan}${x.lek.do ? ` · do ${dm(x.lek.do)}` : ""}</span></div><button type="submit" name="dawka" value="${esc(Z.kluczDawki(x.lek, x.godz))}" class="tog${x.wzieta ? " ok" : ""}">${x.wzieta ? "✓ Wzięty" : "Odhacz"}</button></div>`;
+  }).join("")}</form>
+</section>` : "";
   const pomiar = Z.dzienPomiaru(u, dzis);
   const pory = Z.poryPomiaru(u);
   const nast = Z.nastepnyPomiar(u, dzis);
@@ -910,16 +968,18 @@ async function zdrowkoStrona(request: Request, env: Env, info = ""): Promise<Res
 
   const historia = Array.from({ length: 14 }, (_, i) => plus(dzis, -i - 1)).map((d) => {
     const v = baza[d];
-    if (!v || (!v.suple.length && !v.cis.length)) return "";
+    if (!v || (!v.suple.length && !v.cis.length && !Object.keys(v.leki ?? {}).length)) return "";
     const tr = v.trening ?? false;
     const nalezne = wszystkie.filter((x) => Z.naDzis(x, d, tr)).length;
     const rano = v.cis.find((c) => c.pora === "rano"), wiecz = v.cis.find((c) => c.pora === "wieczor");
-    return `<div><div class="co"><b>${Z.DNI[Z.dzienTyg(d)]} ${dm(d)}</b><span>suplementy ${v.suple.length}${nalezne ? `/${nalezne}` : ""}${rano ? ` · rano ${cisTxt(rano)}` : ""}${wiecz ? ` · wieczorem ${cisTxt(wiecz)}` : ""}</span></div></div>`;
+    const dw = Z.dawki(u, v, d);
+    return `<div><div class="co"><b>${Z.DNI[Z.dzienTyg(d)]} ${dm(d)}</b><span>${dw.length ? `leki ${dw.filter((x) => x.wzieta).length}/${dw.length} · ` : ""}suplementy ${v.suple.length}${nalezne ? `/${nalezne}` : ""}${rano ? ` · rano ${cisTxt(rano)}` : ""}${wiecz ? ` · wieczorem ${cisTxt(wiecz)}` : ""}</span></div></div>`;
   }).join("");
   const sr30 = Z.sredniaCisnienia(baza, plus(dzis, -29), dzis);
 
   const tresc = `${info ? `<p class="note">${esc(info)}</p>` : ""}
 ${pilne ? '<p class="note" style="border-left-color:var(--bad)"><b>Bardzo wysokie ciśnienie (180/110 lub więcej).</b> Odpocznij kilka minut i zmierz ponownie. Jeśli nadal tak jest, skontaktuj się pilnie z lekarzem. Przy bólu w klatce piersiowej, duszności, zaburzeniach mowy, widzenia albo osłabieniu ręki lub nogi dzwoń pod 112.</p>' : ""}
+${lekiHtml}
 <section class="card">
   <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:8px"><span class="mono">Suplementy · ${Z.DNI_PELNE[Z.dzienTyg(dzis)]}</span>${dzisiaj.length ? `<span class="duzy" style="font-size:34px">${wziete}<small>/${dzisiaj.length}</small></span>` : ""}</div>
   ${supHtml}
@@ -941,8 +1001,8 @@ ${pilne ? '<p class="note" style="border-left-color:var(--bad)"><b>Bardzo wysoki
   <p class="sub">Mierz po 5 minutach odpoczynku, siedząc, z ręką na wysokości serca: 2–3 pomiary co minutę i wpisz średnią. Norma domowa: poniżej 135/85.${sr30 ? ` Średnia z 30 dni: <b>${sr30.s}/${sr30.r}</b> (${sr30.n} pomiarów).` : ""}</p>
 </section>
 ${historia ? `<section class="card"><span class="mono">Ostatnie 14 dni</span><div class="lista">${historia}</div></section>` : ""}
-${u.zdrowkoPokaz ? "" : '<p class="sub" style="padding:0 4px">Kafelek Zdrówka na panelu jest wyłączony. Włączysz go w <a href="/ustawienia">Ustawieniach</a>.</p>'}`;
-  return strona(env, "BIEGapka · zdrówko", { nad: "Suplementy i ciśnienie", tytul: "Zdrówko", wstecz: true }, tresc);
+${u.zdrowkoPokaz ? "" : '<p class="sub" style="padding:0 4px">Zdrówko jest wyłączone: trener i przypomnienia go nie widzą. Włączysz je w <a href="/ustawienia">Ustawieniach</a>.</p>'}`;
+  return strona(env, "BIEGapka · zdrówko", { nad: "Leki, suplementy i ciśnienie", tytul: "Zdrówko", wstecz: true }, tresc);
 }
 
 async function zapiszZdrowko(request: Request, env: Env): Promise<Response> {
@@ -955,6 +1015,14 @@ async function zapiszZdrowko(request: Request, env: Env): Promise<Response> {
     const nazwa = text(f.get("nazwa"), 40);
     if (!Z.parseSuplementy(u.suplementyTxt).lista.some((x) => x.nazwa === nazwa)) return redirect("/zdrowko");
     await Z.zmienDzien(env, dzis, (d) => { d.suple = d.suple.includes(nazwa) ? d.suple.filter((x) => x !== nazwa) : [...d.suple, nazwa]; });
+  } else if (akcja === "lek") {
+    const klucz = text(f.get("dawka"), 50);
+    if (!Z.dawki(u, undefined, dzis).some((x) => Z.kluczDawki(x.lek, x.godz) === klucz)) return redirect("/zdrowko");
+    await Z.zmienDzien(env, dzis, (d) => {
+      const l = { ...(d.leki ?? {}) };
+      if (l[klucz]) delete l[klucz]; else l[klucz] = new Date().toISOString();
+      d.leki = l;
+    });
   } else if (akcja === "trening") {
     const v = f.get("wartosc") === "tak";
     await Z.zmienDzien(env, dzis, (d) => { d.trening = v; });
@@ -1023,8 +1091,9 @@ async function kafelTrenera(env: Env): Promise<string> {
   const lista = await czytajSkrzynke(env);
   const czeka = lista.filter((w) => !w.odpowiedz).length;
   const ostatnia = [...lista].reverse().find((w) => w.odpowiedz);
-  return `<a class="card" href="/trener">
-  <div style="display:flex;justify-content:space-between"><span class="mono">Trener</span><span class="mono">${czeka ? `${czeka} czeka` : "zapytaj →"}</span></div>
+  return `<a class="card glowny" href="/trener">
+  <div class="naglowek"><span class="mono">3 · Czat z trenerem</span><span class="mono">${czeka ? `${czeka} czeka` : "zapytaj →"}</span></div>
+  ${ostatnia ? `<span class="tytul">Ostatnia odpowiedź</span>` : ""}
   ${ostatnia ? `<span class="sub" style="font-size:14px;color:var(--ink);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden">${esc(ostatnia.odpowiedz)}</span>` : `<span class="disp" style="font-weight:600;font-size:22px;line-height:1.1">Masz pytanie albo uwagę?</span><span class="sub">${env.ANTHROPIC_API_KEY ? "Odpowiedź po kilkunastu sekundach." : "Odpowiedź w ciągu godziny (6:00–22:00)."}</span>`}
 </a>`;
 }
@@ -1081,7 +1150,7 @@ ${line(d.dni.map((x) => ({ d: x.data, v: x.rhr })), { prog: w.prog, progL: w.pro
 <section class="card"><div style="display:flex;justify-content:space-between;align-items:flex-end;gap:8px"><div><span class="mono">HRV z nocy</span><div class="duzy" style="font-size:44px">${w.hd?.hrv ?? "—"}<small>ms</small></div></div><span class="sub" style="text-align:right">${w.hd && w.hd.od != null ? `baza ${w.hd.od}–${w.hd.do}<br>${pod} noce poniżej` : ""}</span></div>
 ${line(d.hrv.map((h) => ({ d: h.data, v: h.hrv })), { pas: w.hd && w.hd.od != null && w.hd.do != null ? [w.hd.od, w.hd.do] : null, bad: (v) => !!w.hd && w.hd.od != null && v < w.hd.od, aria: "HRV z nocy w ostatnich 14 dniach", jedn: "ms" })}</section>
 <section class="card" style="flex-direction:row;gap:12px"><span class="duzy" style="font-size:26px">!</span><span class="sub">Zasada: RHR ${w.prog ?? "—"}+, sen poniżej 6 h albo ocena snu poniżej 60 oznacza odpoczynek. Dwie słabe noce z rzędu: lżejszy tydzień.</span></section>`;
-  return strona(env, "BIEGapka · regeneracja", { nad: "Ostatnie 14 nocy · Garmin", tytul: "Regeneracja", wstecz: true }, tresc);
+  return strona(env, "BIEGapka · regeneracja", { nad: "Ostatnie 14 nocy · Garmin", tytul: "Regeneracja", wstecz: "/trening" }, tresc);
 }
 
 async function treningi(env: Env): Promise<Response> {
@@ -1104,7 +1173,7 @@ async function treningi(env: Env): Promise<Response> {
 </section>
 <section class="card"><div style="display:flex;justify-content:space-between"><span class="mono">Aktywność</span><span class="mono">max HR</span></div><div class="lista">${lista || '<p class="sub">Brak aktywności w 28 dniach.</p>'}</div></section>
 ${w.limit ? `<p class="sub" style="padding:0 4px">Na czerwono tętno powyżej limitu ${w.limit}.${d.obcieteAkt ? " Pokazane pierwsze 100 aktywności." : ""}</p>` : ""}`;
-  return strona(env, "BIEGapka · treningi", { nad: "Ostatnie 28 dni · Garmin", tytul: "Treningi", wstecz: true }, tresc);
+  return strona(env, "BIEGapka · treningi", { nad: "Ostatnie 28 dni · Garmin", tytul: "Treningi", wstecz: "/trening" }, tresc);
 }
 
 // ---------- profil trasy (GPX) ----------
@@ -1282,10 +1351,11 @@ export async function webHandler(request: Request, env: Env, ctx?: ExecutionCont
   const m = request.method;
   if (pathname === "/logowanie" && (m === "GET" || m === "POST")) return login(request, env);
   if (pathname === "/wyloguj" && m === "GET") return logout(request, env);
-  if (!["/panel", "/dzis", "/trener", "/regeneracja", "/treningi", "/waga", "/zdrowko", "/tlo", "/ustawienia", "/ustawienia/gpx", "/ustawienia/zdjecie", "/bieg", "/bieg/lista", "/start"].includes(pathname)) return null;
+  if (!["/panel", "/trening", "/dzis", "/trener", "/regeneracja", "/treningi", "/waga", "/zdrowko", "/tlo", "/ustawienia", "/ustawienia/gpx", "/ustawienia/zdjecie", "/bieg", "/bieg/lista", "/start"].includes(pathname)) return null;
   if (pathname === "/start") return start();
   if (!(await sessionLogin(request, env))) return redirect("/start");
   if (pathname === "/panel" && m === "GET") return panel(env);
+  if (pathname === "/trening" && m === "GET") return treningStrona(env);
   if (pathname === "/regeneracja" && m === "GET") return regeneracja(env);
   if (pathname === "/dzis" && m === "GET") return dzisStrona(env);
   if (pathname === "/trener" && m === "GET") return trenerStrona(request, env, new URL(request.url).searchParams.get("wyslano") ? (env.ANTHROPIC_API_KEY ? "Wysłano. Trener pisze odpowiedź, strona odświeży się sama." : "Wysłano. Trener odpowie w ciągu godziny.") : "");
