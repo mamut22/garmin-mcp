@@ -933,7 +933,7 @@ async function kafelZdrowka(env: Env, u: Ustawienia, dzis: string, akt: Akt[]): 
   const cisLinia = pomiar
     ? `ciśnienie: ${pory.map((p) => `${Z.NAZWA_PORY[p]} ${dz.cis.some((c) => c.pora === p) ? "✓" : "–"}`).join(" · ")}`
     : (() => { const n = Z.nastepnyPomiar(u, dzis); return n ? `ciśnienie: następny pomiar ${n}` : ""; })();
-  const pilne = dz.cis.some((c) => Z.ocenaCisnienia(c.s, c.r) === "pilne");
+  const pilne = dz.cis.some(Z.pilnaSesja);
   const pusto = !u.zdrowkoPokaz || (!sup.length && !dawki.length && !(u.cisnienieDni ?? []).length);
   const czesci = [
     dawki.length ? `<span>leki <b style="color:${zalegla.length ? "var(--bad)" : "var(--ink)"}">${dawki.filter((x) => x.wzieta).length}/${dawki.length}</b></span>` : "",
@@ -999,10 +999,11 @@ async function zdrowkoStrona(request: Request, env: Env, info = ""): Promise<Res
   const brakuje = pomiar ? pory.filter((p) => !dz.cis.some((c) => c.pora === p)) : [];
   const domyslnaPora = brakuje[0] ?? (Number(new Intl.DateTimeFormat("en-GB", { timeZone: u.strefa, hour: "2-digit", hour12: false }).format(new Date())) < 14 ? "rano" : "wieczor");
   const pomiaryDzis = dz.cis.map((c) => {
-    const o = Z.ocenaCisnienia(c.s, c.r);
-    return `<div><div class="co"><b>${Z.NAZWA_PORY[c.pora]}: ${cisTxt(c)}</b><span class="ocena-${o}">${Z.OPIS_OCENY[o]}</span></div><form method="post" action="/zdrowko" style="margin:0">${ukryte}<input type="hidden" name="akcja" value="usun"><input type="hidden" name="id" value="${esc(c.id)}"><button type="submit" class="drugi" style="padding:8px 10px;font-size:13px">Usuń</button></form></div>`;
+    const o = Z.pilnaSesja(c) ? "pilne" : Z.ocenaCisnienia(c.s, c.r);
+    const od = Z.odczytySesji(c);
+    return `<div><div class="co"><b>${Z.NAZWA_PORY[c.pora]}: ${od.length > 1 ? "średnio " : ""}${cisTxt(c)}</b>${od.length > 1 ? `<span>z ${od.length} pomiarów: ${od.map((x) => `${x.s}/${x.r}${x.hr ? ` (${x.hr})` : ""}`).join(", ")}</span>` : ""}<span class="ocena-${o}">${Z.OPIS_OCENY[o]}</span></div><form method="post" action="/zdrowko" style="margin:0">${ukryte}<input type="hidden" name="akcja" value="usun"><input type="hidden" name="id" value="${esc(c.id)}"><button type="submit" class="drugi" style="padding:8px 10px;font-size:13px">Usuń</button></form></div>`;
   }).join("");
-  const pilne = dz.cis.some((c) => Z.ocenaCisnienia(c.s, c.r) === "pilne");
+  const pilne = dz.cis.some(Z.pilnaSesja);
 
   const historia = Array.from({ length: 14 }, (_, i) => plus(dzis, -i - 1)).map((d) => {
     const v = baza[d];
@@ -1028,15 +1029,15 @@ ${lekiHtml}
   <p style="margin:0">${pomiar ? `Dziś dzień pomiaru: <b>${pory.map((p) => Z.NAZWA_PORY[p]).join(" i ")}</b>.${brakuje.length ? ` Brakuje: ${brakuje.map((p) => Z.NAZWA_PORY[p]).join(" i ")}.` : " Komplet ✓"}` : nast ? `Dziś bez pomiaru. Następny: <b>${esc(nast)}</b>.` : 'Ustaw dni pomiaru w <a href="/ustawienia">Ustawieniach</a>.'}</p>
   ${pomiaryDzis ? `<div class="lista">${pomiaryDzis}</div>` : ""}
   <form method="post" action="/zdrowko" style="display:flex;flex-direction:column;gap:10px;margin:0">${ukryte}<input type="hidden" name="akcja" value="cis">
-    <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px">
-      <label style="min-width:0">Skurczowe<input name="s" inputmode="numeric" required placeholder="125" style="width:100%;min-width:0"></label>
-      <label style="min-width:0">Rozkurczowe<input name="r" inputmode="numeric" required placeholder="78" style="width:100%;min-width:0"></label>
-      <label style="min-width:0">Tętno<input name="hr" inputmode="numeric" placeholder="opcj." style="width:100%;min-width:0"></label>
+    <div style="display:grid;grid-template-columns:auto repeat(3,minmax(0,1fr));gap:8px;align-items:end">
+      <span></span><span class="sub">Skurczowe</span><span class="sub">Rozkurczowe</span><span class="sub">Tętno</span>
+      ${[1, 2, 3].map((i) => `<span class="mono" style="padding-bottom:13px">${i}.</span><input name="s${i}" inputmode="numeric"${i === 1 ? " required" : ""} placeholder="${i === 1 ? "125" : "opcj."}" aria-label="Pomiar ${i}: skurczowe" style="width:100%;min-width:0"><input name="r${i}" inputmode="numeric"${i === 1 ? " required" : ""} placeholder="${i === 1 ? "78" : ""}" aria-label="Pomiar ${i}: rozkurczowe" style="width:100%;min-width:0"><input name="hr${i}" inputmode="numeric" placeholder="" aria-label="Pomiar ${i}: tętno" style="width:100%;min-width:0">`).join("")}
     </div>
     <label>Pora<select name="pora"><option value="rano"${domyslnaPora === "rano" ? " selected" : ""}>rano</option><option value="wieczor"${domyslnaPora === "wieczor" ? " selected" : ""}>wieczorem</option></select></label>
-    <button type="submit">Zapisz pomiar</button>
+    <button type="submit">Zapisz pomiary</button>
+    <p class="sub" style="margin:0">Wpisz 2–3 pomiary naraz albo dopisuj je po kolei: kolejne pomiary z tej samej pory dołączają do sesji, a BIEGapka liczy średnią (najwyżej ${Z.MAX_ODCZYTOW}).</p>
   </form>
-  <p class="sub">Mierz po 5 minutach odpoczynku, siedząc, z ręką na wysokości serca: 2–3 pomiary co minutę i wpisz średnią. Norma domowa: poniżej 135/85.${sr30 ? ` Średnia z 30 dni: <b>${sr30.s}/${sr30.r}</b> (${sr30.n} pomiarów).` : ""}</p>
+  <p class="sub">Mierz po 5 minutach odpoczynku, siedząc, z ręką na wysokości serca: 2–3 pomiary co minutę. Norma domowa: poniżej 135/85.${sr30 ? ` Średnia z 30 dni: <b>${sr30.s}/${sr30.r}</b> (sesje pomiarowe: ${sr30.n}).` : ""}</p>
 </section>
 ${historia ? `<section class="card"><span class="mono">Ostatnie 14 dni</span><div class="lista">${historia}</div></section>` : ""}
 ${u.zdrowkoPokaz ? "" : '<p class="sub" style="padding:0 4px">Zdrówko jest wyłączone: trener i przypomnienia go nie widzą. Włączysz je w <a href="/ustawienia">Ustawieniach</a>.</p>'}`;
@@ -1068,17 +1069,28 @@ async function zapiszZdrowko(request: Request, env: Env): Promise<Response> {
     const id = text(f.get("id"), 16);
     await Z.zmienDzien(env, dzis, (d) => { d.cis = d.cis.filter((c) => c.id !== id); });
   } else if (akcja === "cis") {
-    const sk = num(f.get("s"), 60, 260), rk = num(f.get("r"), 30, 160);
-    const hrRaw = String(f.get("hr") ?? "").trim();
-    const hr = hrRaw ? num(hrRaw, 30, 220) : null;
-    if (sk == null || rk == null || sk <= rk) return zdrowkoStrona(request, env, "Podaj ciśnienie skurczowe i rozkurczowe, np. 125 i 78 (skurczowe jest wyższe).");
-    if (hrRaw && hr == null) return zdrowkoStrona(request, env, "Tętno podaj jako liczbę 30–220 albo zostaw puste.");
+    const nowe: Z.Odczyt[] = [];
+    for (const i of [1, 2, 3]) {
+      const sR = String(f.get(`s${i}`) ?? "").trim(), rR = String(f.get(`r${i}`) ?? "").trim(), hR = String(f.get(`hr${i}`) ?? "").trim();
+      if (!sR && !rR && !hR) continue;
+      const sk = num(sR, 60, 260), rk = num(rR, 30, 160);
+      const hr = hR ? num(hR, 30, 220) : null;
+      if (sk == null || rk == null || sk <= rk) return zdrowkoStrona(request, env, `Pomiar ${i}: podaj ciśnienie skurczowe i rozkurczowe, np. 125 i 78 (skurczowe jest wyższe).`);
+      if (hR && hr == null) return zdrowkoStrona(request, env, `Pomiar ${i}: tętno podaj jako liczbę 30–220 albo zostaw puste.`);
+      nowe.push({ s: Math.round(sk), r: Math.round(rk), hr: hr == null ? null : Math.round(hr) });
+    }
+    if (!nowe.length) return zdrowkoStrona(request, env, "Wpisz przynajmniej jeden pomiar.");
     const pora: Z.Pora = f.get("pora") === "wieczor" ? "wieczor" : "rano";
-    const id = [...crypto.getRandomValues(new Uint8Array(6))].map((b) => b.toString(16).padStart(2, "0")).join("");
+    const dzien = (await Z.czytaj(env))[dzis];
+    const stara = dzien?.cis.find((c) => c.pora === pora);
+    const odczyty = [...(stara ? Z.odczytySesji(stara) : []), ...nowe];
+    if (odczyty.length > Z.MAX_ODCZYTOW) return zdrowkoStrona(request, env, `Na jedną porę zapisuję najwyżej ${Z.MAX_ODCZYTOW} pomiarów. Usuń sesję, jeśli chcesz zacząć od nowa.`);
+    const sr = Z.usrednij(odczyty);
+    const id = stara?.id ?? [...crypto.getRandomValues(new Uint8Array(6))].map((x) => x.toString(16).padStart(2, "0")).join("");
     await Z.zmienDzien(env, dzis, (d) => {
-      d.cis = d.cis.filter((c) => c.pora !== pora); // jeden pomiar (średnia sesji) na porę
-      d.cis.push({ id, pora, s: Math.round(sk), r: Math.round(rk), hr: hr == null ? null : Math.round(hr), kiedy: new Date().toISOString() });
-      d.cis.sort((a, b) => (a.pora === b.pora ? 0 : a.pora === "rano" ? -1 : 1));
+      d.cis = d.cis.filter((c) => c.pora !== pora);
+      d.cis.push({ id, pora, ...sr, kiedy: new Date().toISOString(), odczyty });
+      d.cis.sort((x, y) => (x.pora === y.pora ? 0 : x.pora === "rano" ? -1 : 1));
     });
   }
   return redirect("/zdrowko");

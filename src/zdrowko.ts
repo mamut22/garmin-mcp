@@ -9,7 +9,21 @@ export const DNI = ["nd", "pon", "wt", "śr", "czw", "pt", "sob"];
 export const DNI_PELNE = ["niedziela", "poniedziałek", "wtorek", "środa", "czwartek", "piątek", "sobota"];
 
 export type Pora = "rano" | "wieczor";
-export interface Cisnienie { id: string; pora: Pora; s: number; r: number; hr: number | null; kiedy: string }
+export interface Odczyt { s: number; r: number; hr: number | null }
+/** Sesja pomiaru o danej porze: s/r/hr to średnia z odczytów (1–5). */
+export interface Cisnienie { id: string; pora: Pora; s: number; r: number; hr: number | null; kiedy: string; odczyty?: Odczyt[] }
+export const MAX_ODCZYTOW = 5;
+
+export function odczytySesji(c: Cisnienie): Odczyt[] {
+  return c.odczyty?.length ? c.odczyty : [{ s: c.s, r: c.r, hr: c.hr }];
+}
+export function usrednij(o: Odczyt[]): Odczyt {
+  const sr = (xs: number[]) => Math.round(xs.reduce((a, b) => a + b, 0) / xs.length);
+  const hr = o.map((x) => x.hr).filter((x): x is number => x != null);
+  return { s: sr(o.map((x) => x.s)), r: sr(o.map((x) => x.r)), hr: hr.length ? sr(hr) : null };
+}
+/** Pilne, gdy średnia albo którykolwiek odczyt to 180/110 lub więcej. */
+export const pilnaSesja = (c: Cisnienie) => odczytySesji(c).some((o) => ocenaCisnienia(o.s, o.r) === "pilne") || ocenaCisnienia(c.s, c.r) === "pilne";
 export interface DzienZ { suple: string[]; cis: Cisnienie[]; trening?: boolean | null; leki?: Record<string, string> } // leki: "Nazwa@10:00" -> kiedy odhaczone (ISO)
 export type Baza = Record<string, DzienZ>;
 
@@ -173,11 +187,11 @@ export function podsumowanie(baza: Baza, u: UstZdrowka, dzis: string, treningDzi
       suplementy: sup.filter((s) => s.kiedy === "trening" ? trening !== false : naDzis(s, dzis, false)).map((s) => ({ nazwa: s.nazwa, kiedy: opisKiedy(s), wziete: d.suple.includes(s.nazwa) })),
       dzienPomiaruCisnienia: dzienPomiaru(u, dzis),
       poryPomiaru: dzienPomiaru(u, dzis) ? poryPomiaru(u) : [],
-      pomiaryDzis: d.cis.map(({ pora, s, r, hr }) => ({ pora, s, r, hr })),
+      pomiaryDzis: d.cis.map((c) => ({ pora: c.pora, srednia: { s: c.s, r: c.r, hr: c.hr }, odczyty: odczytySesji(c) })),
       leki: dawki(u, d, dzis).map((x) => ({ nazwa: x.lek.nazwa, godzina: x.godz, wziety: !!x.wzieta, kiedyOdhaczony: x.wzieta })),
     },
     harmonogramCisnienia: `${(u.cisnienieDni ?? []).map((x) => DNI[x]).join(", ") || "brak"}; ${poryPomiaru(u).map((p) => NAZWA_PORY[p]).join(" i ")}`,
-    cisnienie14dni: Object.entries(baza).filter(([k]) => k >= od14 && k <= dzis).flatMap(([data, v]) => v.cis.map((p) => ({ data, pora: p.pora, s: p.s, r: p.r, hr: p.hr }))),
+    cisnienie14dni: Object.entries(baza).filter(([k]) => k >= od14 && k <= dzis).flatMap(([data, v]) => v.cis.map((p) => ({ data, pora: p.pora, s: p.s, r: p.r, hr: p.hr, liczbaOdczytow: odczytySesji(p).length }))),
     sredniaCisnienia30dni: sredniaCisnienia(baza, od30, dzis),
     normaDomowa: "poniżej 135/85; 180/110 i więcej = pilnie lekarz",
   };
