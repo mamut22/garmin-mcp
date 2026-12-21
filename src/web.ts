@@ -8,6 +8,7 @@ import { czytajSkrzynke, dodajWiadomosc, MAX_DLUGOSC } from "./trener";
 import { dodajReczny, usunReczny, wszystkiePomiary, type Pomiar } from "./waga";
 import { zapytajClaude } from "./zywo";
 import * as Z from "./zdrowko";
+import * as ZG from "./zegarek";
 import { odpowiedz as zapiszOdpowiedz } from "./trener";
 
 const SESSION_COOKIE = "__Host-biegapka_sesja";
@@ -401,6 +402,7 @@ ${saved ? '<p class="note">Zapisano. <a href="/panel">Przejdź do panelu</a></p>
   </details>
   <button type="submit">Zapisz</button>
 </form>
+${await kartaZegarka(env, token)}
 <form method="post" action="/ustawienia/gpx" enctype="multipart/form-data" class="card">
   <input type="hidden" name="csrf" value="${token}">
   <span class="mono">Profil trasy (plik GPX)</span>
@@ -1096,6 +1098,74 @@ async function zapiszZdrowko(request: Request, env: Env): Promise<Response> {
   return redirect("/zdrowko");
 }
 
+// ---------- tarcza Garmin ----------
+
+const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" } });
+
+/** Dane dla tarczy zegarka: krótko, bez polskich znaków. Dostęp tylko dla zatwierdzonego zegarka. */
+async function apiTarcza(request: Request, env: Env): Promise<Response> {
+  const kod = (new URL(request.url).searchParams.get("kod") ?? "").toUpperCase();
+  if (!ZG.poprawnyKod(kod)) return json({ s: "zly_kod" }, 400);
+  if (!(await ZG.sprawdzZegarek(env, kod))) return json({ s: "czeka" });
+  const r = await dane(env);
+  if (r instanceof Response) return json({ s: r.status >= 300 && r.status < 400 ? "brak_ustawien" : "garmin_blad" });
+  const { u, dzis, d, w } = r;
+  const dz = (await Z.czytaj(env))[dzis];
+  const trening = dz?.trening ?? treningZAktywnosci(d.aktywnosci, dzis).length > 0;
+  const sup = u.zdrowkoPokaz ? Z.parseSuplementy(u.suplementyTxt).lista.filter((x) => Z.naDzis(x, dzis, trening)) : [];
+  const profil = await env.OAUTH_KV.get<Profil>(PROFIL_KEY, "json");
+  let prof: number[] = [];
+  let pkt: number[] = [];
+  if (profil && profil.pkt.length > 3) {
+    const n = 40, lo = profil.min, hi = Math.max(profil.max, lo + 1);
+    prof = Array.from({ length: n }, (_, i) => {
+      const km = (profil.km * i) / (n - 1);
+      const p = profil.pkt.reduce((a, b) => (Math.abs(b[0] - km) < Math.abs(a[0] - km) ? b : a));
+      return Math.round(((p[1] - lo) / (hi - lo)) * 99);
+    });
+    pkt = punkty(u.punktyTxt).lista.filter((q) => q.km > 0.3 && q.km < profil.km - 0.3).map((q) => Math.round((q.km / profil.km) * 100));
+  }
+  const ost = w.ost;
+  return json({
+    s: "ok",
+    d: dzis,
+    bieg: ZG.ascii(u.bieg).slice(0, 22),
+    dni: w.dniDo,
+    dec: w.powody.length ? "O" : "T",
+    got: w.gotowosc,
+    rhr: w.rd?.rhr ?? null,
+    sen: ost ? Math.round(ost.senH * 10) / 10 : null,
+    leki: u.zdrowkoPokaz ? Z.dawki(u, dz, dzis).map((x) => ({ g: x.godz, w: x.wzieta ? 1 : 0 })) : [],
+    sup: sup.length ? [sup.filter((x) => dz?.suple.includes(x.nazwa)).length, sup.length] : null,
+    cis: u.zdrowkoPokaz && Z.dzienPomiaru(u, dzis) ? Z.poryPomiaru(u).filter((p) => !dz?.cis.some((c) => c.pora === p)).length : 0,
+    prof,
+    pkt,
+  });
+}
+
+async function kartaZegarka(env: Env, token: string): Promise<string> {
+  const z = await ZG.czytajZegarki(env);
+  const wiersz = (k: ZG.Zegarek, akcja: "zatwierdz" | "odlacz", etykieta: string, opis: string) =>
+    `<div><div class="co"><b style="font-family:'IBM Plex Mono',monospace">${esc(k.kod)}</b><span>${opis} ${dm(k.kiedy.slice(0, 10))}</span></div><form method="post" action="/ustawienia/zegarek" style="margin:0"><input type="hidden" name="csrf" value="${token}"><input type="hidden" name="akcja" value="${akcja}"><input type="hidden" name="kod" value="${esc(k.kod)}"><button type="submit" class="${akcja === "zatwierdz" ? "tog ok" : "drugi"}" style="padding:8px 10px;font-size:13px">${etykieta}</button></form></div>`;
+  return `<section class="card" id="zegarek"><span class="mono">Zegarek Garmin (tarcza BIEGapki)</span>
+  <p class="sub" style="margin:0">Tarcza pokazuje na zegarku swój kod. Gdy zegarek się zgłosi, kod pojawi się tutaj: zatwierdź go, jeśli zgadza się z kodem na tarczy.</p>
+  ${z.oczekujace.length ? `<div class="lista">${z.oczekujace.map((k) => wiersz(k, "zatwierdz", "Zatwierdź", "zgłosił się")).join("")}</div>` : ""}
+  ${z.zatwierdzone.length ? `<div class="lista">${z.zatwierdzone.map((k) => wiersz(k, "odlacz", "Odłącz", "połączony od")).join("")}</div>` : ""}
+  ${!z.oczekujace.length && !z.zatwierdzone.length ? '<p class="sub" style="margin:0">Brak zegarków.</p>' : ""}
+</section>`;
+}
+
+async function zapiszZegarek(request: Request, env: Env): Promise<Response> {
+  const f = await request.formData();
+  if (String(f.get("csrf") ?? "") !== (await csrfFor(request))) return html("Błąd", '<p>Formularz wygasł. <a href="/ustawienia">Spróbuj ponownie</a>.</p>', 400);
+  const kod = String(f.get("kod") ?? "").toUpperCase();
+  if (ZG.poprawnyKod(kod)) {
+    if (f.get("akcja") === "zatwierdz") await ZG.zatwierdz(env, kod);
+    else if (f.get("akcja") === "odlacz") await ZG.odlacz(env, kod);
+  }
+  return redirect("/ustawienia#zegarek");
+}
+
 // ---------- trener na żywo (Claude API) ----------
 
 /** Zwięzły kontekst dla trenera: ustawienia, zasady, ostatnie dane z Garmina, waga i wcześniejsze rozmowy. */
@@ -1401,7 +1471,8 @@ export async function webHandler(request: Request, env: Env, ctx?: ExecutionCont
   const m = request.method;
   if (pathname === "/logowanie" && (m === "GET" || m === "POST")) return login(request, env);
   if (pathname === "/wyloguj" && m === "GET") return logout(request, env);
-  if (!["/panel", "/trening", "/dzis", "/trener", "/regeneracja", "/treningi", "/waga", "/zdrowko", "/tlo", "/ustawienia", "/ustawienia/gpx", "/ustawienia/zdjecie", "/bieg", "/bieg/lista", "/start"].includes(pathname)) return null;
+  if (pathname === "/api/tarcza" && m === "GET") return apiTarcza(request, env);
+  if (!["/panel", "/trening", "/dzis", "/trener", "/regeneracja", "/treningi", "/waga", "/zdrowko", "/tlo", "/ustawienia", "/ustawienia/gpx", "/ustawienia/zdjecie", "/bieg", "/bieg/lista", "/ustawienia/zegarek", "/start"].includes(pathname)) return null;
   if (pathname === "/start") return start();
   if (!(await sessionLogin(request, env))) return redirect("/start");
   if (pathname === "/panel" && m === "GET") return panel(env);
@@ -1420,6 +1491,7 @@ export async function webHandler(request: Request, env: Env, ctx?: ExecutionCont
   if (pathname === "/ustawienia" && m === "GET") return settingsPage(request, env);
   if (pathname === "/ustawienia" && m === "POST") return saveSettings(request, env);
   if (pathname === "/ustawienia/gpx" && m === "POST") return saveGpx(request, env);
+  if (pathname === "/ustawienia/zegarek" && m === "POST") return zapiszZegarek(request, env);
   if (pathname === "/bieg" && m === "GET") return biegPage(request, env);
   if (pathname === "/bieg/lista" && m === "POST") return savePacking(request, env);
   return new Response("Not found", { status: 404 });
