@@ -62,15 +62,15 @@ class BiegapkaView extends WatchUi.WatchFace {
             if (dni != null && dni == 0) {
                 gora = "DZIEN ZAWODOW!";
             } else if (dni != null && dni > 0) {
-                gora = "ZA " + dni + (dni == 1 ? " DZIEN" : " DNI");
+                gora = nazwa + " - " + dni + (dni == 1 ? " DZIEN" : " DNI");
             } else {
                 gora = nazwa;
             }
         }
-        napis(dc, cx, (h * 0.15).toNumber(), Graphics.FONT_XTINY, gora, AKCENT, Graphics.TEXT_JUSTIFY_CENTER, 1);
+        napis(dc, cx, (h * 0.185).toNumber(), Graphics.FONT_XTINY, gora, AKCENT, Graphics.TEXT_JUSTIFY_CENTER, 1);
 
         // 2. Decyzja na dziś albo parowanie
-        var yDec = (h * 0.255).toNumber();
+        var yDec = (h * 0.28).toNumber();
         if (ok) {
             // Zadanie na dziś: "do" = do zrobienia (np. BIEG 10 KM), "zrob" = zrobione, "odp" = odpoczynek
             var stan = "do";
@@ -197,14 +197,14 @@ class BiegapkaView extends WatchUi.WatchFace {
             }
         }
         // Znaczniki wewnątrz pierścienia co 10%: małe kwadraty obrócone wzdłuż promienia.
-        var rm = r - 11;
+        var rm = r - 10;
         for (var i = 0; i < 10; i++) {
             var kat = Math.toRadians(i * 36);
             var sn = Math.sin(kat);
             var cs = Math.cos(kat);
             var x = cx + rm * sn;
             var y = cy - rm * cs;
-            var b = 3.5;
+            var b = 2.2;
             var pts = [];
             var rogi = [[-b, -b], [b, -b], [b, b], [-b, b]];
             for (var k = 0; k < 4; k++) {
