@@ -91,14 +91,8 @@ class BiegapkaView extends WatchUi.WatchFace {
         }
 
         // 3. Godzina
-        var godz = teraz.hour;
-        if (!System.getDeviceSettings().is24Hour) {
-            godz = godz % 12;
-            if (godz == 0) {
-                godz = 12;
-            }
-        }
-        var czas = godz.format("%02d") + ":" + teraz.min.format("%02d");
+        // Zawsze format 24-godzinny (18:22, nie 06:22), niezależnie od ustawień zegarka.
+        var czas = teraz.hour.format("%02d") + ":" + teraz.min.format("%02d");
         dc.setColor(BIALY, Graphics.COLOR_TRANSPARENT);
         dc.drawText(cx, (h * 0.455).toNumber(), Graphics.FONT_NUMBER_HOT, czas, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
 
