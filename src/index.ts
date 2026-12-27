@@ -3,6 +3,7 @@ import { authHandler } from "./auth";
 import type { Env } from "./env";
 import { publicOrigin } from "./env";
 import { mcpHandler } from "./mcp";
+import { generujPlanTygodnia } from "./web";
 
 // The provider advertises the Worker's own address in its OAuth metadata. That address is the one
 // the request came in on (or PUBLIC_URL, if set), so one provider is built per address and reused.
@@ -35,5 +36,9 @@ function getProvider(origin: string): OAuthProvider<Env> {
 export default {
   fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     return getProvider(publicOrigin(request, env)).fetch(request, env, ctx);
+  },
+  // Poniedziałek rano: trener układa plan na nowy tydzień (wymaga klucza Claude API).
+  scheduled(_event: ScheduledController, env: Env, ctx: ExecutionContext): void {
+    ctx.waitUntil(generujPlanTygodnia(env, true).then(() => undefined));
   },
 } satisfies ExportedHandler<Env>;

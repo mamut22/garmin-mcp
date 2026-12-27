@@ -77,13 +77,29 @@ class BiegapkaView extends WatchUi.WatchFace {
         // 2. Decyzja na dziś albo parowanie
         var yDec = (h * 0.255).toNumber();
         if (ok) {
-            var odpoczynek = "O".equals(dane["dec"]);
-            var stare = daneStare();
-            var tekst = odpoczynek ? "ODPOCZYNEK" : "TRENING";
-            var kolor = stare ? SZARY : (odpoczynek ? CZERWONY : ZIELONY);
+            // Zadanie na dziś: "do" = do zrobienia (np. BIEG 10 KM), "zrob" = zrobione, "odp" = odpoczynek
+            var stan = "do";
+            var tekst = "TRENING";
+            var zad = dane["zad"];
+            if (zad instanceof Dictionary && zad["t"] instanceof String) {
+                stan = zad["s"] instanceof String ? zad["s"] : "do";
+                tekst = zad["t"];
+            } else if ("O".equals(dane["dec"])) {
+                stan = "odp";
+                tekst = "ODPOCZYNEK";
+            }
+            var kolor = daneStare() ? SZARY : ("odp".equals(stan) ? CZERWONY : ZIELONY);
             var szer = dc.getTextWidthInPixels(tekst, Graphics.FONT_TINY);
+            var xZnak = cx - szer / 2 - 10;
             dc.setColor(kolor, Graphics.COLOR_TRANSPARENT);
-            dc.fillRectangle(cx - szer / 2 - 14, yDec - 4, 8, 8);
+            if ("zrob".equals(stan)) {
+                // ptaszek: trening już zrobiony
+                dc.setPenWidth(3);
+                dc.drawLine(xZnak - 5, yDec, xZnak - 1, yDec + 4);
+                dc.drawLine(xZnak - 1, yDec + 4, xZnak + 6, yDec - 5);
+            } else {
+                dc.fillRectangle(xZnak - 4, yDec - 4, 8, 8);
+            }
             dc.drawText(cx + 6, yDec, Graphics.FONT_TINY, tekst, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
         } else {
             dc.setColor(BIALY, Graphics.COLOR_TRANSPARENT);

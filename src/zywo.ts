@@ -16,6 +16,29 @@ Zasady ogólne: objętość i przewyższenie rosną maks. ok. 10% tygodniowo, co
 
 BEZPIECZEŃSTWO: ból w klatce piersiowej, kołatanie serca, omdlenie, zawroty głowy, nagła duszność lub inne niepokojące objawy: napisz wprost, żeby natychmiast przerwać wysiłek i zadzwonić pod 112 albo pilnie skontaktować się z lekarzem; nie dawaj wtedy porad treningowych.`;
 
+/** Dowolne zapytanie (np. ułożenie planu): tekst odpowiedzi albo null. */
+export async function zapytajClaudeTekst(env: Env, system: string, tresc: string, maxTokens = 2500): Promise<string | null> {
+  if (!env.ANTHROPIC_API_KEY) return null;
+  try {
+    const res = await fetch(API, {
+      method: "POST",
+      signal: AbortSignal.timeout(28_000),
+      headers: { "content-type": "application/json", "x-api-key": env.ANTHROPIC_API_KEY, "anthropic-version": "2023-06-01" },
+      body: JSON.stringify({ model: MODEL, max_tokens: maxTokens, system, messages: [{ role: "user", content: tresc }] }),
+    });
+    if (!res.ok) {
+      console.error("Claude API", res.status, (await res.text()).slice(0, 300));
+      return null;
+    }
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const j: any = await res.json();
+    return (j?.content ?? []).filter((c: { type: string }) => c.type === "text").map((c: { text: string }) => c.text).join("\n").trim() || null;
+  } catch (err) {
+    console.error("Claude API błąd", err);
+    return null;
+  }
+}
+
 /** Zwraca tekst odpowiedzi albo null (brak klucza, błąd, przekroczony czas). */
 export async function zapytajClaude(env: Env, kontekst: string, pytanie: string): Promise<string | null> {
   if (!env.ANTHROPIC_API_KEY) return null;

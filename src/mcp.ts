@@ -8,6 +8,7 @@ import { chunkRange, daySpan, MAX_CHUNK_DAYS, MAX_RANGE_DAYS, mergeChunks } from
 import { czytajSkrzynke, odpowiedz } from "./trener";
 import { wszystkiePomiary } from "./waga";
 import * as Z from "./zdrowko";
+import { PLAN_KEY } from "./plan";
 
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD");
 const range = {
@@ -152,7 +153,7 @@ function buildServer(env: Env): McpServer {
   server.registerTool(
     "get_trener_wiadomosci",
     {
-      description: "BIEGapka: pytania i uwagi do trenera wpisane na stronie www, z odpowiedziami (jeśli są), ustawienia biegacza (bieg docelowy, data, limit tętna, progi), jego osobiste zasady dla trenera (ustawienia.zasady) waga z 90 dni (Garmin i wpisy ręczne), jeśli biegacz włączył wagę, oraz Zdrówko (dzisiejsze suplementy: wzięte czy nie, harmonogram i pomiary ciśnienia z 14 dni, średnia z 30 dni), jeśli biegacz je włączył. Wiadomości bez pola odpowiedz czekają na odpowiedź.",
+      description: "BIEGapka: pytania i uwagi do trenera wpisane na stronie www, z odpowiedziami (jeśli są), ustawienia biegacza (bieg docelowy, data, limit tętna, progi), jego osobiste zasady dla trenera (ustawienia.zasady) waga z 90 dni (Garmin i wpisy ręczne), jeśli biegacz włączył wagę, oraz Zdrówko (dzisiejsze suplementy: wzięte czy nie, harmonogram i pomiary ciśnienia z 14 dni, średnia z 30 dni), jeśli biegacz je włączył, oraz planTygodnia (plan ułożony w BIEGapce przez trenera, przeliczany po każdej aktywności). Wiadomości bez pola odpowiedz czekają na odpowiedź.",
       inputSchema: { tylkoBezOdpowiedzi: z.boolean().default(false).describe("true = tylko wiadomości bez odpowiedzi") },
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
@@ -172,7 +173,8 @@ function buildServer(env: Env): McpServer {
         const minus = (n: number) => new Date(Date.parse(`${dz}T12:00:00Z`) - n * 864e5).toISOString().slice(0, 10);
         zdrowko = Z.podsumowanie(await Z.czytaj(env), ustawienia, dz, null, minus(13), minus(29));
       }
-      return { content: [{ type: "text" as const, text: JSON.stringify({ ustawienia, waga, zdrowko, wiadomosci }, null, 1) }] };
+      const plan = await env.OAUTH_KV.get(PLAN_KEY, "json");
+      return { content: [{ type: "text" as const, text: JSON.stringify({ ustawienia, waga, zdrowko, planTygodnia: plan, wiadomosci }, null, 1) }] };
     }) as never,
   );
   server.registerTool(

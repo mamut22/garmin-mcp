@@ -6,7 +6,8 @@ import { allowedLogin } from "./env";
 import { garminGet, GarminError } from "./garmin";
 import { czytajSkrzynke, dodajWiadomosc, MAX_DLUGOSC } from "./trener";
 import { dodajReczny, usunReczny, wszystkiePomiary, type Pomiar } from "./waga";
-import { zapytajClaude } from "./zywo";
+import { zapytajClaude, zapytajClaudeTekst, SYSTEM } from "./zywo";
+import * as P from "./plan";
 import * as Z from "./zdrowko";
 import * as ZG from "./zegarek";
 import { odpowiedz as zapiszOdpowiedz } from "./trener";
@@ -720,11 +721,13 @@ ${znak(0.5, "50%")}${znak(0.8, "80%")}
 <rect x="${(x - 7).toFixed(1)}" y="${(y - 7).toFixed(1)}" width="14" height="14" transform="rotate(45 ${x.toFixed(1)} ${y.toFixed(1)})" fill="var(--accent)" stroke="var(--ink)" stroke-width="2"/></svg>`;
 }
 
-async function treningStrona(env: Env): Promise<Response> {
+async function treningStrona(request: Request, env: Env, ctx?: ExecutionContext): Promise<Response> {
   const r = await dane(env);
   if (r instanceof Response) return r;
   const { u, dzis, d, w } = r;
   const odp = w.powody.length > 0;
+  const { plan, zad } = await zadanieDzis(env, dzis, d, w, ctx);
+  const token = await csrfFor(request);
   const spak = new Set((await env.OAUTH_KV.get<string[]>(SPAKOWANE_KEY, "json")) ?? []);
   const obow = linie(u.obowiazkoweTxt);
   const profil = await env.OAUTH_KV.get<Profil>(PROFIL_KEY, "json");
@@ -739,10 +742,12 @@ async function treningStrona(env: Env): Promise<Response> {
 
   const tresc = `
 <a class="card" href="/dzis">
-  <div style="display:flex;justify-content:space-between"><span class="mono"><span class="kropka ${odp ? "" : "ok"}"></span>Dziś</span><span class="mono">dlaczego →</span></div>
-  <span class="disp" style="font-weight:600;font-size:34px;line-height:1.02">${odp ? "Odpoczynek." : "Trening wg planu."}</span>
-  <p class="sub" style="font-size:14px">${odp ? `${esc(w.powody.join(" · "))}.` : "RHR, sen i jego ocena w normie."}${w.limit ? ` Limit tętna ${w.limit}.` : ""}</p>
+  <div style="display:flex;justify-content:space-between"><span class="mono"><span class="kropka ${KOLOR_ZAD[zad.stan]}"></span>Dziś</span><span class="mono">dlaczego →</span></div>
+  <span class="disp" style="font-weight:600;font-size:30px;line-height:1.05">${zad.stan === "zrobione" ? "Zrobione ✓ Odpocznij." : zad.stan === "odpoczynek" ? "Odpoczynek." : `${esc(zad.nazwa)}.`}</span>
+  <p class="sub" style="font-size:14px">${esc(zad.powod)}${w.limit ? ` Limit tętna ${w.limit}.` : ""}</p>
 </a>
+
+${kartaPlanu(plan, dzis, d.aktywnosci, token, !!env.ANTHROPIC_API_KEY)}
 
 <section class="card">
   <div style="display:flex;justify-content:space-between"><span class="mono">Droga na szczyt</span><span class="mono">28 dni</span></div>
@@ -775,17 +780,17 @@ ${u.wagaPokaz ? await kafelWagi(env, u, dzis) : ""}
 }
 
 /** Ekran główny: trzy kafelki prowadzące dalej, bieg w nagłówku. */
-async function panel(env: Env): Promise<Response> {
+async function panel(env: Env, ctx?: ExecutionContext): Promise<Response> {
   const r = await dane(env);
   if (r instanceof Response) return r;
   const { u, dzis, d, w } = r;
-  const odp = w.powody.length > 0;
+  const { zad } = await zadanieDzis(env, dzis, d, w, ctx);
   const ost = w.ost;
   const tresc = `
 <a class="card glowny" href="/trening">
   <div class="naglowek"><span class="mono">1 · Trening wg planu</span><span class="mono">dalej →</span></div>
-  <div class="wiersz"><span class="tytul"><span class="kropka ${odp ? "" : "ok"}"></span>Dziś: ${odp ? "odpoczynek" : "trening"}</span><span class="duzy" style="font-size:54px">${w.gotowosc}<small style="font-size:24px;color:#9A9C93">%</small></span></div>
-  <span class="sub">${odp ? `${esc(w.powody.join(" · "))}.` : "RHR, sen i jego ocena w normie."} Gotowość do startu ${w.gotowosc}%${w.faza !== "—" ? `, faza: ${esc(w.faza)}` : ""}.</span>
+  <div class="wiersz"><span class="tytul"><span class="kropka ${KOLOR_ZAD[zad.stan]}"></span>${zad.stan === "zrobione" ? "Zrobione ✓ Odpocznij" : zad.stan === "odpoczynek" ? "Dziś: odpoczynek" : `Dziś: ${esc(zad.nazwa)}`}</span><span class="duzy" style="font-size:54px">${w.gotowosc}<small style="font-size:24px;color:#9A9C93">%</small></span></div>
+  <span class="sub">${esc(zad.powod)} Gotowość do startu ${w.gotowosc}%${w.faza !== "—" ? `, faza: ${esc(w.faza)}` : ""}.</span>
   <div class="sub" style="display:flex;flex-wrap:wrap;gap:4px 14px"><span>sen <b style="color:var(--ink)">${ost ? liczba(ost.senH) : "—"} h</b></span><span>RHR <b style="color:var(--ink)">${w.rd?.rhr ?? "—"}</b></span><span>HRV <b style="color:var(--ink)">${w.hd?.hrv ?? "—"}</b></span><span>tydzień <b style="color:var(--ink)">${liczba(w.tygodnie[3].godz)} h</b></span>${w.limit ? `<span>limit ${w.limit}: <b style="color:${w.przekroczenia.length ? "var(--bad)" : "var(--ink)"}">${w.przekroczenia.length}×</b></span>` : ""}</div>
 </a>
 ${await kafelZdrowka(env, u, dzis, d.aktywnosci)}
@@ -798,10 +803,11 @@ ${await kafelTrenera(env)}
 }
 
 /** Uzasadnienie decyzji „Dziś”: każde kryterium z wartością, progiem i wynikiem. */
-async function dzisStrona(env: Env): Promise<Response> {
+async function dzisStrona(env: Env, ctx?: ExecutionContext): Promise<Response> {
   const r = await dane(env);
   if (r instanceof Response) return r;
-  const { d, w } = r;
+  const { d, w, dzis } = r;
+  const { zad } = await zadanieDzis(env, dzis, d, w, ctx);
   const ost = w.ost, przed = d.noce[d.noce.length - 2];
   const slaba = (n?: Noc) => !!n && (n.senH < 6 || (n.ocena != null && n.ocena < 60));
   const k = (nazwa: string, wartosc: string, prog: string, zle: boolean | null) =>
@@ -821,8 +827,9 @@ async function dzisStrona(env: Env): Promise<Response> {
     : `<li>Trening według planu.</li>${w.limit ? `<li>Pilnuj limitu ${w.limit}: gdy na podejściu tętno się do niego zbliża, przejdź do marszu.</li>` : ""}<li>Spokojny koniec: bez przyspieszania na ostatnich kilometrach.</li>`;
   const tresc = `
 <section class="card">
-  <span class="mono"><span class="kropka ${odp ? "" : "ok"}"></span>Decyzja na dziś</span>
-  <span class="disp" style="font-weight:600;font-size:34px;line-height:1.02">${odp ? "Odpoczynek." : "Trening wg planu."}</span>
+  <span class="mono"><span class="kropka ${KOLOR_ZAD[zad.stan]}"></span>Decyzja na dziś</span>
+  <span class="disp" style="font-weight:600;font-size:30px;line-height:1.05">${zad.stan === "zrobione" ? "Zrobione ✓ Odpocznij." : zad.stan === "odpoczynek" ? "Odpoczynek." : `${esc(zad.nazwa)}.`}</span>
+  <p class="sub" style="font-size:14px">${esc(zad.powod)}${zad.stan !== "do" && zad.zPlanu && zad.zPlanu !== "Odpoczynek" ? ` W planie na dziś: ${esc(zad.zPlanu)}.` : ""}</p>
   <p class="sub" style="font-size:14px">${odp ? "Wystarczy jedno niespełnione kryterium, żeby dzień był dniem odpoczynku. Tak działa ta zasada: lepiej odpuścić jeden trening niż złapać przemęczenie." : "Wszystkie kryteria spełnione."}</p>
 </section>
 <section class="card"><div style="display:flex;justify-content:space-between"><span class="mono">Kryterium</span><span class="mono">Dziś</span></div><div class="lista">${kryteria}</div></section>
@@ -905,8 +912,8 @@ async function zapiszWage(request: Request, env: Env): Promise<Response> {
 
 /** Dzień treningowy = dziś w Garminie jest aktywność inna niż marsz. */
 const treningowa = (typ: string) => typ !== "walking" && typ !== "";
-function treningZAktywnosci(akt: { data: string; typ: string }[], dzis: string): string[] {
-  return akt.filter((a) => a.data === dzis && treningowa(a.typ)).map((a) => NAZWY[a.typ] ?? a.typ);
+function treningZAktywnosci(akt: { data: string; typ: string; nazwa?: string }[], dzis: string): string[] {
+  return akt.filter((a) => a.data === dzis && treningowa(a.typ)).map((a) => a.nazwa || NAZWY[a.typ] || a.typ);
 }
 async function treningDzis(env: Env, dzis: string): Promise<string[] | null> {
   try {
@@ -1098,12 +1105,96 @@ async function zapiszZdrowko(request: Request, env: Env): Promise<Response> {
   return redirect("/zdrowko");
 }
 
+// ---------- plan tygodnia i zadanie na dziś ----------
+
+/** Ślad wykonanych treningów w tym tygodniu: zmienia się z każdą nową aktywnością (poza marszem). */
+function sladTygodnia(akt: Akt[], pon: string, dzis: string): string {
+  return akt.filter((a) => a.data >= pon && a.data <= dzis && treningowa(a.typ)).map((a) => `${a.data}/${a.typ}/${a.czasMin}`).sort().join(",");
+}
+
+/**
+ * Plan na bieżący tydzień. Brak planu → plan domyślny i (w tle) prośba do Claude o nowy.
+ * Nowa aktywność od ostatniego ułożenia → plan przelicza się w tle (dni minione zostają).
+ */
+async function planNaTydzien(env: Env, dzis: string, akt: Akt[], ctx?: ExecutionContext): Promise<P.Plan> {
+  const pon = P.poniedzialek(dzis);
+  const plan = await P.czytajPlan(env);
+  const slad = sladTygodnia(akt, pon, dzis);
+  if (plan && plan.tydzien === pon) {
+    if (plan.zrodlo === "claude" && plan.slad !== slad && env.ANTHROPIC_API_KEY && ctx) ctx.waitUntil(generujPlanTygodnia(env));
+    return plan;
+  }
+  if (env.ANTHROPIC_API_KEY && ctx) ctx.waitUntil(generujPlanTygodnia(env));
+  return P.planDomyslny(pon);
+}
+
+/** Układa albo przelicza plan tygodnia przez Claude (poniedziałkowy cron, nowa aktywność, przycisk). */
+export async function generujPlanTygodnia(env: Env, wymus = false): Promise<P.Plan | null> {
+  const u = await readSettings(env);
+  if (!u.bieg || !env.ANTHROPIC_API_KEY) return null;
+  const dzis = dzisW(u.strefa);
+  const pon = P.poniedzialek(dzis);
+  let akt: Akt[] = [];
+  try { akt = (await pobierz(env, dzis)).aktywnosci; } catch { /* bez Garmina: plan bez wykonanych treningów */ }
+  const slad = sladTygodnia(akt, pon, dzis);
+  const ist = await P.czytajPlan(env);
+  const tenTydzien = ist && ist.tydzien === pon && ist.zrodlo === "claude" ? ist : null;
+  if (!wymus) {
+    if (tenTydzien && tenTydzien.slad === slad) return tenTydzien;
+    if (await env.OAUTH_KV.get(P.PLAN_LOCK)) return null; // już się układa
+  }
+  await env.OAUTH_KV.put(P.PLAN_LOCK, "1", { expirationTtl: 120 });
+  const wykonane = akt.filter((a) => a.data >= pon && a.data <= dzis && treningowa(a.typ)).map((a) => `${a.data}: ${a.nazwa || NAZWY[a.typ] || a.typ}, ${a.czasMin} min, ${a.km} km, ${a.wGore} m w górę, HR śr. ${a.srHr ?? "-"}`);
+  const zrobioneDzis = treningZAktywnosci(akt, dzis).length > 0;
+  const aktualizacja = tenTydzien
+    ? `\n\nOBECNY PLAN TEGO TYGODNIA:\n${tenTydzien.dni.map((x) => `${x.data}: ${x.nazwa}`).join("\n")}\n\nWYKONANE W TYM TYGODNIU (Garmin):\n${wykonane.join("\n") || "nic"}\n\nTo jest AKTUALIZACJA planu po nowej aktywności. Dni przed ${dzis} przepisz bez zmian.${zrobioneDzis ? ` Dzisiejszy trening (${dzis}) jest już wykonany: przepisz dzisiejszy dzień bez zmian.` : ""} Kolejne dni dopasuj do tego, co faktycznie zostało zrobione: pominięty trening przesuń albo odpuść, dodatkowy wysiłek uwzględnij w regeneracji. Nie zwiększaj obciążenia, żeby nadrobić.`
+    : "";
+  const tekst = await zapytajClaudeTekst(env, SYSTEM, `KONTEKST (dane z Garmina i ustawień biegacza):\n${await kontekstTrenera(env, false)}${aktualizacja}\n\n${P.poleceniePlanu(pon)}`, 2500);
+  let plan = tekst ? P.parsujPlan(tekst, pon) : null;
+  if (plan && tenTydzien) {
+    // Przeszłość się nie zmienia: dni minione (i dzisiejszy, gdy już zrobiony) zostają ze starego planu.
+    plan = { ...plan, dni: plan.dni.map((x, i) => (x.data < dzis || (x.data === dzis && zrobioneDzis) ? tenTydzien.dni[i] ?? x : x)) };
+  }
+  if (plan) await P.zapiszPlan(env, { ...plan, slad });
+  await env.OAUTH_KV.delete(P.PLAN_LOCK);
+  return plan;
+}
+
+async function zadanieDzis(env: Env, dzis: string, d: Awaited<ReturnType<typeof pobierz>>, w: ReturnType<typeof policz>, ctx?: ExecutionContext) {
+  const plan = await planNaTydzien(env, dzis, d.aktywnosci, ctx);
+  return { plan, zad: P.zadanie(plan, dzis, treningZAktywnosci(d.aktywnosci, dzis), w.powody) };
+}
+
+const KOLOR_ZAD: Record<P.StanZadania, string> = { do: "ok", zrobione: "ok", odpoczynek: "" };
+
+async function ulozPlanTeraz(request: Request, env: Env): Promise<Response> {
+  const f = await request.formData();
+  if (String(f.get("csrf") ?? "") !== (await csrfFor(request))) return html("Błąd", '<p>Formularz wygasł. <a href="/trening">Spróbuj ponownie</a>.</p>', 400);
+  if (!env.ANTHROPIC_API_KEY) return redirect("/trening#plan");
+  await generujPlanTygodnia(env, true);
+  return redirect("/trening#plan");
+}
+
+function kartaPlanu(plan: P.Plan, dzis: string, akt: Akt[], token: string, maKlucz: boolean): string {
+  const wiersze = plan.dni.map((x) => {
+    const zrob = treningZAktywnosci(akt, x.data);
+    const dzisiaj = x.data === dzis;
+    const minelo = x.data < dzis;
+    const znak = zrob.length ? '<span style="color:var(--green);font-weight:600">✓</span>' : minelo && x.typ !== "odpoczynek" ? '<span style="color:#9A9C93">–</span>' : "";
+    return `<div${dzisiaj ? ' style="background:#F4F1E8;margin:0 -8px;padding-left:8px;padding-right:8px"' : ""}><div class="co"><b>${DNI_TYG[new Date(`${x.data}T12:00:00Z`).getUTCDay()]} ${dm(x.data)}${dzisiaj ? " · dziś" : ""}</b><span>${esc(x.nazwa)}${zrob.length ? ` · zrobione: ${esc(zrob.join(", "))}` : ""}</span></div>${znak}</div>`;
+  }).join("");
+  return `<section class="card" id="plan"><div style="display:flex;justify-content:space-between"><span class="mono">Plan tygodnia</span><span class="mono">${plan.zrodlo === "claude" ? "od trenera" : "domyślny"}</span></div>
+  <div class="lista">${wiersze}</div>
+  ${maKlucz ? `<form method="post" action="/trening/plan" style="margin:0"><input type="hidden" name="csrf" value="${token}"><button type="submit" class="drugi">Ułóż plan od nowa</button></form><p class="sub" style="margin:0">Trener układa plan co poniedziałek rano i przelicza go po każdej nowej aktywności z Garmina (dni minione zostają bez zmian). Przycisk ułoży go od razu, np. po zmianie samopoczucia (ok. 20 sekund).</p>` : '<p class="sub" style="margin:0">Plan domyślny. Plan od trenera wymaga klucza Claude API w Cloudflare.</p>'}
+</section>`;
+}
+
 // ---------- tarcza Garmin ----------
 
 const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" } });
 
 /** Dane dla tarczy zegarka: krótko, bez polskich znaków. Dostęp tylko dla zatwierdzonego zegarka. */
-async function apiTarcza(request: Request, env: Env): Promise<Response> {
+async function apiTarcza(request: Request, env: Env, ctx?: ExecutionContext): Promise<Response> {
   const kod = (new URL(request.url).searchParams.get("kod") ?? "").toUpperCase();
   if (!ZG.poprawnyKod(kod)) return json({ s: "zly_kod" }, 400);
   if (!(await ZG.sprawdzZegarek(env, kod))) return json({ s: "czeka" });
@@ -1126,8 +1217,10 @@ async function apiTarcza(request: Request, env: Env): Promise<Response> {
     pkt = punkty(u.punktyTxt).lista.filter((q) => q.km > 0.3 && q.km < profil.km - 0.3).map((q) => Math.round((q.km / profil.km) * 100));
   }
   const ost = w.ost;
+  const { zad } = await zadanieDzis(env, dzis, d, w, ctx);
   return json({
     s: "ok",
+    zad: { s: zad.stan === "do" ? "do" : zad.stan === "zrobione" ? "zrob" : "odp", t: ZG.ascii(zad.krotko).slice(0, 14) },
     d: dzis,
     bieg: ZG.ascii(u.bieg).slice(0, 22),
     dni: w.dniDo,
@@ -1169,7 +1262,7 @@ async function zapiszZegarek(request: Request, env: Env): Promise<Response> {
 // ---------- trener na żywo (Claude API) ----------
 
 /** Zwięzły kontekst dla trenera: ustawienia, zasady, ostatnie dane z Garmina, waga i wcześniejsze rozmowy. */
-async function kontekstTrenera(env: Env): Promise<string> {
+async function kontekstTrenera(env: Env, zPlanem = true): Promise<string> {
   const u = await readSettings(env);
   const dzis = dzisW(u.strefa);
   const l: string[] = [];
@@ -1181,6 +1274,13 @@ async function kontekstTrenera(env: Env): Promise<string> {
     const w = policz(u, dzis, d);
     l.push(`Faza planu: ${w.faza}, dni do startu: ${w.dniDo ?? "—"}. Gotowość do startu ${w.gotowosc}% (${w.skladowe.map((k) => `${k.nazwa} ${k.proc}%: ${k.opis}`).join("; ")}).`);
     l.push(`Decyzja panelu na dziś: ${w.powody.length ? `odpoczynek (${w.powody.join("; ")})` : "trening według planu"}.`);
+    if (zPlanem) {
+      const plan = await P.czytajPlan(env);
+      if (plan && plan.tydzien === P.poniedzialek(dzis)) {
+        const z = P.zadanie(plan, dzis, treningZAktywnosci(d.aktywnosci, dzis), w.powody);
+        l.push(`Plan tygodnia w BIEGapce (${plan.zrodlo === "claude" ? "ułożony przez trenera" : "domyślny"}):\n${plan.dni.map((x) => `${x.data}: ${x.nazwa}`).join("\n")}\nZadanie na dziś: ${z.nazwa} (${z.powod})`);
+      }
+    }
     const akt = d.aktywnosci.filter((a) => a.data >= plus(dzis, -13)).map((a) => `${a.data} ${NAZWY[a.typ] ?? a.typ}: ${a.czasMin} min, ${a.km} km, ${a.wGore} m w górę, HR śr. ${a.srHr ?? "-"} / max ${a.maxHr ?? "-"}`);
     l.push(`Treningi z 14 dni (Garmin):\n${akt.join("\n") || "brak"}`);
     l.push(`Sen 7 nocy (Garmin): ${d.noce.slice(-7).map((n) => `${n.data} ${n.senH} h, ocena ${n.ocena ?? "-"}`).join("; ") || "brak"}`);
@@ -1471,14 +1571,15 @@ export async function webHandler(request: Request, env: Env, ctx?: ExecutionCont
   const m = request.method;
   if (pathname === "/logowanie" && (m === "GET" || m === "POST")) return login(request, env);
   if (pathname === "/wyloguj" && m === "GET") return logout(request, env);
-  if (pathname === "/api/tarcza" && m === "GET") return apiTarcza(request, env);
-  if (!["/panel", "/trening", "/dzis", "/trener", "/regeneracja", "/treningi", "/waga", "/zdrowko", "/tlo", "/ustawienia", "/ustawienia/gpx", "/ustawienia/zdjecie", "/bieg", "/bieg/lista", "/ustawienia/zegarek", "/start"].includes(pathname)) return null;
+  if (pathname === "/api/tarcza" && m === "GET") return apiTarcza(request, env, ctx);
+  if (!["/panel", "/trening", "/dzis", "/trener", "/regeneracja", "/treningi", "/waga", "/zdrowko", "/tlo", "/ustawienia", "/ustawienia/gpx", "/ustawienia/zdjecie", "/bieg", "/bieg/lista", "/ustawienia/zegarek", "/trening/plan", "/start"].includes(pathname)) return null;
   if (pathname === "/start") return start();
   if (!(await sessionLogin(request, env))) return redirect("/start");
-  if (pathname === "/panel" && m === "GET") return panel(env);
-  if (pathname === "/trening" && m === "GET") return treningStrona(env);
+  if (pathname === "/panel" && m === "GET") return panel(env, ctx);
+  if (pathname === "/trening" && m === "GET") return treningStrona(request, env, ctx);
+  if (pathname === "/trening/plan" && m === "POST") return ulozPlanTeraz(request, env);
   if (pathname === "/regeneracja" && m === "GET") return regeneracja(env);
-  if (pathname === "/dzis" && m === "GET") return dzisStrona(env);
+  if (pathname === "/dzis" && m === "GET") return dzisStrona(env, ctx);
   if (pathname === "/trener" && m === "GET") return trenerStrona(request, env, new URL(request.url).searchParams.get("wyslano") ? (env.ANTHROPIC_API_KEY ? "Wysłano. Trener pisze odpowiedź, strona odświeży się sama." : "Wysłano. Trener odpowie w ciągu godziny.") : "");
   if (pathname === "/trener" && m === "POST") return wyslijDoTrenera(request, env, ctx);
   if (pathname === "/treningi" && m === "GET") return treningi(env);
