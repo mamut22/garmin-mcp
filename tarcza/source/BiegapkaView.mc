@@ -102,30 +102,42 @@ class BiegapkaView extends WatchUi.WatchFace {
         dc.setColor(BIALY, Graphics.COLOR_TRANSPARENT);
         dc.drawText(cx, (h * 0.455).toNumber(), Graphics.FONT_NUMBER_HOT, czas, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
 
-        // 4. Data i bateria
+        // 4. Data, bateria i lek
         var bateria = System.getSystemStats().battery.toNumber();
         var dzien = dniTyg[(info.day_of_week - 1) % 7];
         var data = dzien + " " + info.day.format("%02d") + "." + (info.month as Number).format("%02d") + "  " + bateria + "%";
+        // lek w tej samej linii, w swoim kolorze (czerwony, gdy pora minęła)
+        var yData = (h * 0.635).toNumber();
+        var lek = ok ? stanLeku(dane, info, teraz) : null;
+        var szerD = dc.getTextWidthInPixels(data, Graphics.FONT_XTINY);
+        var szerL = lek == null ? 0 : dc.getTextWidthInPixels(lek[0], Graphics.FONT_XTINY) + 12;
+        var x0 = cx - (szerD + szerL) / 2;
         dc.setColor(SZARY, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(cx, (h * 0.635).toNumber(), Graphics.FONT_XTINY, data, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+        dc.drawText(x0, yData, Graphics.FONT_XTINY, data, Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
+        if (lek != null) {
+            dc.setColor(lek[1], Graphics.COLOR_TRANSPARENT);
+            dc.drawText(x0 + szerD + 12, yData, Graphics.FONT_XTINY, lek[0], Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
+        }
 
-        // 5. Tętno · lek · kroki (albo wskazówka parowania)
+        // 5. Tętno, lek, kroki (albo wskazówka parowania)
         var yRz = (h * 0.715).toNumber();
         if (ok) {
+            var font = Graphics.FONT_TINY;
+            // tętno: czerwone serce + wartość
+            var xHr = (w * 0.22).toNumber();
             var hr = tetno();
-            dc.setColor(CZERWONY, Graphics.COLOR_TRANSPARENT);
-            dc.fillCircle((w * 0.20).toNumber(), yRz, 3);
+            rysujSerce(dc, xHr + 6, yRz);
             dc.setColor(BIALY, Graphics.COLOR_TRANSPARENT);
-            dc.drawText((w * 0.20).toNumber() + 7, yRz, Graphics.FONT_XTINY, hr == null ? "--" : hr.toString(), Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
+            dc.drawText(xHr + 15, yRz, font, hr == null ? "--" : hr.toString(), Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
 
-            var lek = stanLeku(dane, info, teraz);
-            if (lek != null) {
-                dc.setColor(lek[1], Graphics.COLOR_TRANSPARENT);
-                dc.drawText(cx, yRz, Graphics.FONT_XTINY, lek[0], Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
-            }
 
+            // kroki: ślady stóp + liczba
+            var xKr = (w * 0.78).toNumber();
+            var tekstKr = kroki();
+            var szerKr = dc.getTextWidthInPixels(tekstKr, font);
+            rysujSlady(dc, xKr - szerKr - 9, yRz);
             dc.setColor(BIALY, Graphics.COLOR_TRANSPARENT);
-            dc.drawText((w * 0.80).toNumber(), yRz, Graphics.FONT_XTINY, kroki(), Graphics.TEXT_JUSTIFY_RIGHT | Graphics.TEXT_JUSTIFY_VCENTER);
+            dc.drawText(xKr, yRz, font, tekstKr, Graphics.TEXT_JUSTIFY_RIGHT | Graphics.TEXT_JUSTIFY_VCENTER);
         } else {
             var opis = "POLACZ W USTAWIENIACH";
             if (dane != null && "brak_ustawien".equals(dane["s"])) {
@@ -136,6 +148,21 @@ class BiegapkaView extends WatchUi.WatchFace {
             dc.setColor(SZARY, Graphics.COLOR_TRANSPARENT);
             dc.drawText(cx, yRz, Graphics.FONT_XTINY, opis, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
         }
+    }
+
+    // Ikona serca (tętno).
+    function rysujSerce(dc, x, y) {
+        dc.setColor(CZERWONY, Graphics.COLOR_TRANSPARENT);
+        dc.fillCircle(x - 3, y - 2, 3);
+        dc.fillCircle(x + 3, y - 2, 3);
+        dc.fillPolygon([[x - 6, y - 1], [x + 6, y - 1], [x, y + 6]]);
+    }
+
+    // Ikona śladów stóp (kroki).
+    function rysujSlady(dc, x, y) {
+        dc.setColor(BIALY, Graphics.COLOR_TRANSPARENT);
+        dc.fillEllipse(x - 3, y - 2, 2, 4);
+        dc.fillEllipse(x + 3, y + 2, 2, 4);
     }
 
     // Pierścień gotowości do startu wokół tarczy (0–100%).
