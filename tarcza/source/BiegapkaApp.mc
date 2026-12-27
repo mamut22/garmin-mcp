@@ -1,4 +1,5 @@
 // Tarcza BIEGapki: aplikacja i obsługa danych pobranych w tle.
+// Podpis: stały klucz z sekretu DEVELOPER_KEY_B64 (kod parowania nie zmienia się przy aktualizacjach).
 
 import Toybox.Application;
 import Toybox.Background;
