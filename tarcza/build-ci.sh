@@ -11,7 +11,7 @@ if [ -z "${GARMIN_USERNAME:-}" ] || [ -z "${GARMIN_PASSWORD:-}" ]; then
 fi
 
 echo "== Instalacja connect-iq-sdk-manager"
-( cd "$HOME" && curl -fsSL https://raw.githubusercontent.com/lindell/connect-iq-sdk-manager-cli/master/install.sh | sh )
+( cd "$HOME" && curl -fsSL --retry 6 --retry-delay 10 --retry-all-errors https://raw.githubusercontent.com/lindell/connect-iq-sdk-manager-cli/master/install.sh | sh )
 export PATH="$HOME/bin:$HOME/.local/bin:$PWD/bin:/usr/local/bin:$PATH"
 CLI="$(command -v connect-iq-sdk-manager || find "$HOME" / -name connect-iq-sdk-manager -type f 2>/dev/null | head -1)"
 echo "CLI: $CLI"
