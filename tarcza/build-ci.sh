@@ -20,7 +20,7 @@ echo "== Umowa licencyjna SDK"
 "$CLI" agreement view > /tmp/umowa.txt 2>&1 || true
 HASH="$(grep -oiE '[a-f0-9]{32,64}' /tmp/umowa.txt | tail -1 || true)"
 echo "hash: ${HASH:-brak}"
-if [ -n "$HASH" ]; then "$CLI" agreement accept --acceptance-hash="$HASH"; else "$CLI" agreement accept; fi
+if [ -n "$HASH" ]; then "$CLI" agreement accept --agreement-hash="$HASH"; else "$CLI" agreement accept; fi
 
 echo "== Logowanie do Garmina"
 "$CLI" login
