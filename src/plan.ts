@@ -78,7 +78,7 @@ export function zadanie(plan: Plan, dzis: string, zrobione: string[], powodyOdpo
   const dzien = plan.dni.find((d) => d.data === dzis) ?? planDomyslny(poniedzialek(dzis)).dni.find((d) => d.data === dzis)!;
   const zPlanu = dzien.nazwa;
   if (zrobione.length) {
-    return { stan: "zrobione", krotko: "ODPOCZNIJ", nazwa: "Zrobione. Odpocznij", powod: `Dziś w Garminie: ${zrobione.join(", ")}.`, zPlanu };
+    return { stan: "zrobione", krotko: "ODPOCZNIJ DZIKU", nazwa: "Zrobione. Odpocznij, Dziku", powod: `Dziś w Garminie: ${zrobione.join(", ")}.`, zPlanu };
   }
   if (dzien.typ === "odpoczynek") {
     return { stan: "odpoczynek", krotko: "ODPOCZYNEK", nazwa: "Odpoczynek", powod: "Dzień odpoczynku w planie.", zPlanu };

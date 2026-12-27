@@ -743,7 +743,7 @@ async function treningStrona(request: Request, env: Env, ctx?: ExecutionContext)
   const tresc = `
 <a class="card" href="/dzis">
   <div style="display:flex;justify-content:space-between"><span class="mono"><span class="kropka ${KOLOR_ZAD[zad.stan]}"></span>Dziś</span><span class="mono">dlaczego →</span></div>
-  <span class="disp" style="font-weight:600;font-size:30px;line-height:1.05">${zad.stan === "zrobione" ? "Zrobione ✓ Odpocznij." : zad.stan === "odpoczynek" ? "Odpoczynek." : `${esc(zad.nazwa)}.`}</span>
+  <span class="disp" style="font-weight:600;font-size:30px;line-height:1.05">${zad.stan === "zrobione" ? "Zrobione ✓ Odpocznij, Dziku." : zad.stan === "odpoczynek" ? "Odpoczynek." : `${esc(zad.nazwa)}.`}</span>
   <p class="sub" style="font-size:14px">${esc(zad.powod)}${w.limit ? ` Limit tętna ${w.limit}.` : ""}</p>
 </a>
 
@@ -789,7 +789,7 @@ async function panel(env: Env, ctx?: ExecutionContext): Promise<Response> {
   const tresc = `
 <a class="card glowny" href="/trening">
   <div class="naglowek"><span class="mono">1 · Trening wg planu</span><span class="mono">dalej →</span></div>
-  <div class="wiersz"><span class="tytul"><span class="kropka ${KOLOR_ZAD[zad.stan]}"></span>${zad.stan === "zrobione" ? "Zrobione ✓ Odpocznij" : zad.stan === "odpoczynek" ? "Dziś: odpoczynek" : `Dziś: ${esc(zad.nazwa)}`}</span><span class="duzy" style="font-size:54px">${w.gotowosc}<small style="font-size:24px;color:#9A9C93">%</small></span></div>
+  <div class="wiersz"><span class="tytul"><span class="kropka ${KOLOR_ZAD[zad.stan]}"></span>${zad.stan === "zrobione" ? "Zrobione ✓ Odpocznij, Dziku" : zad.stan === "odpoczynek" ? "Dziś: odpoczynek" : `Dziś: ${esc(zad.nazwa)}`}</span><span class="duzy" style="font-size:54px">${w.gotowosc}<small style="font-size:24px;color:#9A9C93">%</small></span></div>
   <span class="sub">${esc(zad.powod)} Gotowość do startu ${w.gotowosc}%${w.faza !== "—" ? `, faza: ${esc(w.faza)}` : ""}.</span>
   <div class="sub" style="display:flex;flex-wrap:wrap;gap:4px 14px"><span>sen <b style="color:var(--ink)">${ost ? liczba(ost.senH) : "—"} h</b></span><span>RHR <b style="color:var(--ink)">${w.rd?.rhr ?? "—"}</b></span><span>HRV <b style="color:var(--ink)">${w.hd?.hrv ?? "—"}</b></span><span>tydzień <b style="color:var(--ink)">${liczba(w.tygodnie[3].godz)} h</b></span>${w.limit ? `<span>limit ${w.limit}: <b style="color:${w.przekroczenia.length ? "var(--bad)" : "var(--ink)"}">${w.przekroczenia.length}×</b></span>` : ""}</div>
 </a>
@@ -828,7 +828,7 @@ async function dzisStrona(env: Env, ctx?: ExecutionContext): Promise<Response> {
   const tresc = `
 <section class="card">
   <span class="mono"><span class="kropka ${KOLOR_ZAD[zad.stan]}"></span>Decyzja na dziś</span>
-  <span class="disp" style="font-weight:600;font-size:30px;line-height:1.05">${zad.stan === "zrobione" ? "Zrobione ✓ Odpocznij." : zad.stan === "odpoczynek" ? "Odpoczynek." : `${esc(zad.nazwa)}.`}</span>
+  <span class="disp" style="font-weight:600;font-size:30px;line-height:1.05">${zad.stan === "zrobione" ? "Zrobione ✓ Odpocznij, Dziku." : zad.stan === "odpoczynek" ? "Odpoczynek." : `${esc(zad.nazwa)}.`}</span>
   <p class="sub" style="font-size:14px">${esc(zad.powod)}${zad.stan !== "do" && zad.zPlanu && zad.zPlanu !== "Odpoczynek" ? ` W planie na dziś: ${esc(zad.zPlanu)}.` : ""}</p>
   <p class="sub" style="font-size:14px">${odp ? "Wystarczy jedno niespełnione kryterium, żeby dzień był dniem odpoczynku. Tak działa ta zasada: lepiej odpuścić jeden trening niż złapać przemęczenie." : "Wszystkie kryteria spełnione."}</p>
 </section>
@@ -1220,7 +1220,7 @@ async function apiTarcza(request: Request, env: Env, ctx?: ExecutionContext): Pr
   const { zad } = await zadanieDzis(env, dzis, d, w, ctx);
   return json({
     s: "ok",
-    zad: { s: zad.stan === "do" ? "do" : zad.stan === "zrobione" ? "zrob" : "odp", t: ZG.ascii(zad.krotko).slice(0, 14) },
+    zad: { s: zad.stan === "do" ? "do" : zad.stan === "zrobione" ? "zrob" : "odp", t: ZG.ascii(zad.krotko).slice(0, 16) },
     d: dzis,
     bieg: ZG.ascii(u.bieg).slice(0, 22),
     dni: w.dniDo,
