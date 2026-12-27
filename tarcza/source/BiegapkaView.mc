@@ -6,6 +6,7 @@ import Toybox.ActivityMonitor;
 import Toybox.Application;
 import Toybox.Graphics;
 import Toybox.Lang;
+import Toybox.Math;
 import Toybox.System;
 import Toybox.Time;
 import Toybox.Time.Gregorian;
@@ -61,13 +62,12 @@ class BiegapkaView extends WatchUi.WatchFace {
             if (dni != null && dni == 0) {
                 gora = "DZIEN ZAWODOW!";
             } else if (dni != null && dni > 0) {
-                gora = nazwa + " - " + dni + " DNI";
+                gora = "ZA " + dni + (dni == 1 ? " DZIEN" : " DNI");
             } else {
                 gora = nazwa;
             }
         }
-        dc.setColor(AKCENT, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(cx, (h * 0.15).toNumber(), Graphics.FONT_XTINY, gora, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+        napis(dc, cx, (h * 0.15).toNumber(), Graphics.FONT_XTINY, gora, AKCENT, Graphics.TEXT_JUSTIFY_CENTER, 1);
 
         // 2. Decyzja na dziś albo parowanie
         var yDec = (h * 0.255).toNumber();
@@ -83,7 +83,7 @@ class BiegapkaView extends WatchUi.WatchFace {
                 stan = "odp";
                 tekst = "ODPOCZYNEK";
             }
-            var kolor = daneStare() ? SZARY : ("odp".equals(stan) ? CZERWONY : ZIELONY);
+            var kolor = daneStare() ? SZARY : TEKST;
             var szer = dc.getTextWidthInPixels(tekst, Graphics.FONT_TINY);
             var xZnak = cx - szer / 2 - 10;
             dc.setColor(kolor, Graphics.COLOR_TRANSPARENT);
@@ -95,17 +95,15 @@ class BiegapkaView extends WatchUi.WatchFace {
             } else {
                 dc.fillRectangle(xZnak - 4, yDec - 4, 8, 8);
             }
-            dc.drawText(cx + 6, yDec, Graphics.FONT_TINY, tekst, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+            napis(dc, cx + 6, yDec, Graphics.FONT_TINY, tekst, kolor, Graphics.TEXT_JUSTIFY_CENTER, 1);
         } else {
-            dc.setColor(TEKST, Graphics.COLOR_TRANSPARENT);
-            dc.drawText(cx, yDec, Graphics.FONT_TINY, "KOD " + kodZegarka(), Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+            napis(dc, cx, yDec, Graphics.FONT_TINY, "KOD " + kodZegarka(), TEKST, Graphics.TEXT_JUSTIFY_CENTER, 1);
         }
 
         // 3. Godzina
         // Zawsze format 24-godzinny (18:22, nie 06:22), niezależnie od ustawień zegarka.
         var czas = teraz.hour.format("%02d") + ":" + teraz.min.format("%02d");
-        dc.setColor(TEKST, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(cx, (h * 0.455).toNumber(), Graphics.FONT_NUMBER_HOT, czas, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+        napis(dc, cx, (h * 0.455).toNumber(), Graphics.FONT_NUMBER_HOT, czas, TEKST, Graphics.TEXT_JUSTIFY_CENTER, 2);
 
         // 4. Data, bateria i lek
         var bateria = System.getSystemStats().battery.toNumber();
@@ -117,11 +115,9 @@ class BiegapkaView extends WatchUi.WatchFace {
         var szerD = dc.getTextWidthInPixels(data, Graphics.FONT_XTINY);
         var szerL = lek == null ? 0 : dc.getTextWidthInPixels(lek[0], Graphics.FONT_XTINY) + 12;
         var x0 = cx - (szerD + szerL) / 2;
-        dc.setColor(SZARY, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(x0, yData, Graphics.FONT_XTINY, data, Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
+        napis(dc, x0, yData, Graphics.FONT_XTINY, data, TEKST, Graphics.TEXT_JUSTIFY_LEFT, 1);
         if (lek != null) {
-            dc.setColor(lek[1], Graphics.COLOR_TRANSPARENT);
-            dc.drawText(x0 + szerD + 12, yData, Graphics.FONT_XTINY, lek[0], Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
+            napis(dc, x0 + szerD + 12, yData, Graphics.FONT_XTINY, lek[0], lek[1], Graphics.TEXT_JUSTIFY_LEFT, 1);
         }
 
         // 5. Tętno, lek, kroki (albo wskazówka parowania)
@@ -132,8 +128,7 @@ class BiegapkaView extends WatchUi.WatchFace {
             var xHr = (w * 0.22).toNumber();
             var hr = tetno();
             rysujSerce(dc, xHr + 6, yRz);
-            dc.setColor(TEKST, Graphics.COLOR_TRANSPARENT);
-            dc.drawText(xHr + 15, yRz, font, hr == null ? "--" : hr.toString(), Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
+            napis(dc, xHr + 15, yRz, font, hr == null ? "--" : hr.toString(), TEKST, Graphics.TEXT_JUSTIFY_LEFT, 1);
 
 
             // kroki: ślady stóp + liczba
@@ -141,8 +136,7 @@ class BiegapkaView extends WatchUi.WatchFace {
             var tekstKr = kroki();
             var szerKr = dc.getTextWidthInPixels(tekstKr, font);
             rysujSlady(dc, xKr - szerKr - 9, yRz);
-            dc.setColor(TEKST, Graphics.COLOR_TRANSPARENT);
-            dc.drawText(xKr, yRz, font, tekstKr, Graphics.TEXT_JUSTIFY_RIGHT | Graphics.TEXT_JUSTIFY_VCENTER);
+            napis(dc, xKr, yRz, font, tekstKr, TEKST, Graphics.TEXT_JUSTIFY_RIGHT, 1);
         } else {
             var opis = "POLACZ W USTAWIENIACH";
             if (dane != null && "brak_ustawien".equals(dane["s"])) {
@@ -150,9 +144,23 @@ class BiegapkaView extends WatchUi.WatchFace {
             } else if (dane == null) {
                 opis = "LACZENIE... DO 5 MIN";
             }
-            dc.setColor(SZARY, Graphics.COLOR_TRANSPARENT);
-            dc.drawText(cx, yRz, Graphics.FONT_XTINY, opis, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+            napis(dc, cx, yRz, Graphics.FONT_XTINY, opis, TEKST, Graphics.TEXT_JUSTIFY_CENTER, 1);
         }
+    }
+
+    // Napis z białą obwódką: czytelny także na ciemnym logo w tle.
+    function napis(dc, x, y, font, txt, kolor, wyrown, gr) {
+        var just = wyrown | Graphics.TEXT_JUSTIFY_VCENTER;
+        dc.setColor(TLO, Graphics.COLOR_TRANSPARENT);
+        for (var ox = -gr; ox <= gr; ox += gr) {
+            for (var oy = -gr; oy <= gr; oy += gr) {
+                if (ox != 0 || oy != 0) {
+                    dc.drawText(x + ox, y + oy, font, txt, just);
+                }
+            }
+        }
+        dc.setColor(kolor, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(x, y, font, txt, just);
     }
 
     // Ikona serca (tętno).
@@ -170,7 +178,7 @@ class BiegapkaView extends WatchUi.WatchFace {
         dc.fillEllipse(x + 3, y + 2, 2, 4);
     }
 
-    // Pierścień gotowości do startu (0–100%) z kropkami co 25%: góra = start/100%, prawo 25%, dół 50%, lewo 75%.
+    // Pierścień gotowości do startu (0–100%) ze znacznikami co 10%.
     function rysujPierscien(dc, cx, cy, got) {
         var r = cx - 5;
         dc.setPenWidth(6);
@@ -188,16 +196,25 @@ class BiegapkaView extends WatchUi.WatchFace {
                 dc.drawArc(cx, cy, r, Graphics.ARC_CLOCKWISE, 90, koniec);
             }
         }
-        var progi = [100, 25, 50, 75];
-        var dx = [0, r, 0, -r];
-        var dy = [-r, 0, r, 0];
-        for (var i = 0; i < 4; i++) {
-            var osiagniety = got != null && got >= progi[i];
-            dc.setColor(osiagniety ? AKCENT : TLO, Graphics.COLOR_TRANSPARENT);
-            dc.fillCircle(cx + dx[i], cy + dy[i], 5);
-            dc.setPenWidth(2);
-            dc.setColor(AKCENT, Graphics.COLOR_TRANSPARENT);
-            dc.drawCircle(cx + dx[i], cy + dy[i], 5);
+        // Znaczniki wewnątrz pierścienia co 10%: małe kwadraty obrócone wzdłuż promienia.
+        var rm = r - 11;
+        for (var i = 0; i < 10; i++) {
+            var kat = Math.toRadians(i * 36);
+            var sn = Math.sin(kat);
+            var cs = Math.cos(kat);
+            var x = cx + rm * sn;
+            var y = cy - rm * cs;
+            var b = 3.5;
+            var pts = [];
+            var rogi = [[-b, -b], [b, -b], [b, b], [-b, b]];
+            for (var k = 0; k < 4; k++) {
+                var px = rogi[k][0];
+                var py = rogi[k][1];
+                pts.add([(x + px * cs - py * sn).toNumber(), (y + px * sn + py * cs).toNumber()]);
+            }
+            var prog = i == 0 ? 100 : i * 10;
+            dc.setColor(got != null && got >= prog ? AKCENT : TOR, Graphics.COLOR_TRANSPARENT);
+            dc.fillPolygon(pts);
         }
     }
 

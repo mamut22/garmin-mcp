@@ -1,10 +1,10 @@
 <drawables>
     <bitmap id="LauncherIcon" filename="launcher_icon.png" />
-    <!-- Tło: logo jako blady znak wodny; tylko 2 kolory = mało pamięci -->
+    <!-- Tło: logo w butelkowej zieleni; tylko 2 kolory = mało pamięci -->
     <bitmap id="Tlo" filename="tlo.png" dithering="none">
         <palette disableTransparency="true">
             <color>FFFFFF</color>
-            <color>AAFFAA</color>
+            <color>005500</color>
         </palette>
     </bitmap>
 </drawables>
