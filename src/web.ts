@@ -926,13 +926,28 @@ async function zapiszWage(request: Request, env: Env): Promise<Response> {
 
 // ---------- indeks formy ----------
 
-const FORMA_DNI = 210;
+const FORMA_DNI = 730, FORMA_SWIEZE = 60;
+const HISTORIA_KEY = "forma:historia";
 
-/** Biegi z ostatnich 7 miesięcy, które można policzyć: co najmniej 3 km i 20 minut. */
+/** Biegi z ostatnich 2 lat, które można policzyć: co najmniej 3 km i 20 minut. Starsze niż 60 dni pamiętane przez tydzień. */
 async function biegiDoFormy(env: Env, dzis: string): Promise<F.BiegDoLiczenia[]> {
+  const granica = plus(dzis, -FORMA_SWIEZE);
+  const stare = async () => {
+    const h = await env.OAUTH_KV.get<F.BiegDoLiczenia[]>(HISTORIA_KEY, "json");
+    if (h) return h;
+    const l = await biegiZGarmina(env, plus(dzis, -FORMA_DNI), plus(granica, -1));
+    await env.OAUTH_KV.put(HISTORIA_KEY, JSON.stringify(l), { expirationTtl: 7 * 86400 });
+    return l;
+  };
+  // zapas 7 dni: pamiętana historia może kończyć się tydzień wcześniej niż dzisiejsza granica
+  const [a, b] = await Promise.all([biegiZGarmina(env, plus(granica, -8), dzis), stare()]);
+  return [...new Map([...b, ...a].map((x) => [x.id, x])).values()];
+}
+
+async function biegiZGarmina(env: Env, od: string, do_: string): Promise<F.BiegDoLiczenia[]> {
   const out: F.BiegDoLiczenia[] = [];
-  for (let start = 0; start < 300; start += 100) {
-    const r = await garminGet(env, "/activitylist-service/activities/search/activities", { startDate: plus(dzis, -FORMA_DNI), endDate: dzis, start, limit: 100 });
+  for (let start = 0; start < 600; start += 100) {
+    const r = await garminGet(env, "/activitylist-service/activities/search/activities", { startDate: od, endDate: do_, activityType: "running", start, limit: 100 });
     const l: J[] = Array.isArray(r) ? r : (r as J)?.activities ?? [];
     for (const a of l) {
       const typ = a.activityType?.typeKey;
@@ -972,8 +987,9 @@ async function formaLicz(request: Request, env: Env): Promise<Response> {
     const f = await request.formData();
     if (String(f.get("csrf") ?? "") !== (await csrfFor(request))) return redirect("/forma");
     await F.wyczysc(env);
-    return redirect("/forma");
+    return redirect("/forma/licz");
   }
+  if (await F.czyscPorcje(env)) return redirect("/forma/licz");
   const dzis = dzisW(u.strefa);
   const [biegi, wyniki] = await Promise.all([biegiDoFormy(env, dzis), F.czytajWyniki(env)]);
   // od najstarszego: każdy bieg na piasku ma już wtedy poziom odniesienia z szosy
@@ -1024,7 +1040,7 @@ async function formaStrona(request: Request, env: Env): Promise<Response> {
     return o && s ? `${plusMinus(o.tr - s.tr)} pkt od ${dm(s.d)}` : "za mało biegów na porównanie";
   };
   const karta = (nazwa: string, l: F.PunktTrendu[]) => { const o = l[l.length - 1]; return `<section class="card"><span class="mono">${nazwa}</span><span class="duzy">${o ? liczba(o.tr) : "—"}<small>pkt</small></span><span class="sub">${o ? zmiana(l) : "brak danych"}</span></section>`; };
-  const wykres = (l: F.PunktTrendu[], opis: string) => l.length >= 2 ? line(l.slice(-20).map((p) => ({ d: p.d, v: p.tr })), { aria: opis, jedn: "pkt" }) : '<p class="sub">Wykres pojawi się po dwóch biegach.</p>';
+  const wykres = (l: F.PunktTrendu[], opis: string) => l.length >= 2 ? line(l.slice(-60).map((p) => ({ d: p.d, v: p.tr })), { aria: opis, jedn: "pkt" }) : '<p class="sub">Wykres pojawi się po dwóch biegach.</p>';
   const uwagi = (x: F.Wynik, id: string) => [
     D.poChorobie(dz, x.d) === "chory" ? "w chorobie, poza trendem" : D.poChorobie(dz, x.d) === "po" ? "tuż po chorobie, poza trendem" : "",
     x.tr && (x.sn ?? 0) >= F.SNIEG_CM ? `śnieg ok. ${x.sn} cm` : "", dz.bloto[id] === 2 ? "dużo błota" : dz.bloto[id] === 1 ? "trochę błota" : "",
@@ -1051,10 +1067,11 @@ ${pytanieBloto}
 <section class="card"><div style="display:flex;justify-content:space-between"><span class="mono">Bieg</span><span class="mono">indeks</span></div><div class="lista">${lista || '<p class="sub">Jeszcze nic nie policzono.</p>'}</div></section>
 <section class="card"><details><summary>Jak to liczymy i czego to nie mówi</summary><ul>
   <li>${esc(F.OPIS_METODY)}</li>
-  <li>Liczą się 30-sekundowe odcinki po pierwszych 10 minutach${cfg ? `, przy tętnie ${Math.round(cfg.hrSpocz + 0.59 * (cfg.hrMax - cfg.hrSpocz))}–${Math.round(cfg.hrSpocz + 0.71 * (cfg.hrMax - cfg.hrSpocz))}` : ""}, bez postojów i skoków czujnika. Trend to mediana z 5 biegów.</li>
-  <li>Poprawki: podbiegi i marsz (Minetti 2002), zbiegi według tętna (Strava 2017), wysokość n.p.m. (Wehrlin i Hallén 2006), wiatr z kierunkiem biegu (ostrożnie, badania się różnią), podłoże.</li>
+  <li>Liczą się 30-sekundowe odcinki po pierwszych 10 minutach${cfg ? `, przy tętnie ${Math.round(cfg.hrSpocz + F.OKNO.od * (cfg.hrMax - cfg.hrSpocz))}–${Math.round(cfg.hrSpocz + F.OKNO.do * (cfg.hrMax - cfg.hrSpocz))}` : ""}, bez marszu, stromizn, postojów i skoków czujnika. Najwyżej z pierwszych 2 godzin, bo potem zmęczenie zaniża wynik. Trend to mediana z 5 biegów.</li>
+  <li>Każdy odcinek jest przeliczany na to samo tętno, więc szybki i spokojny bieg da się porównać. Szybszy bieg nie podnosi indeksu.</li>
+  <li>Poprawki: podbiegi (Minetti 2002), zbiegi według tętna (Strava 2017), wysokość n.p.m. (Wehrlin i Hallén 2006), wiatr z kierunkiem biegu, podłoże. Dodatkowo ok. 1,3% na każdy m/s wiatru: tak wyszło na biegach z lat 2025–2026.</li>
   <li>Podłoże: szosa 1,00, teren ${liczba(F.WSP.las, 2)}, piasek ${liczba(F.WSP.piasek, 2)}. Wartości wstępne, wyliczone z kilku biegów.${pias ? ` Z Twoich ${pias.ile} biegów po plaży wychodzi teraz ${liczba(pias.wsp, 2)}.` : ""}</li>
-  <li>Mniejsza waga w trendzie, bez przelicznika: upał, silny wiatr, piasek, śnieg, błoto i sen poniżej 5 h. Biegi w chorobie i do 7 dni po niej nie wchodzą do trendu.</li>
+  <li>Mniejsza waga w trendzie, bez przelicznika: upał, silny wiatr, piasek, śnieg i błoto. Sen na 133 biegach nie miał wpływu, więc tylko go pokazujemy. Biegi w chorobie i do 7 dni po niej nie wchodzą do trendu.</li>
   <li>Kawa: w metaanalizie kofeina nie zmieniała tętna ani zużycia tlenu przy spokojnym wysiłku (Glaister i Gissane 2018), więc tylko ją zapisujemy.</li>
   <li>Bez poprawki: odwodnienie, leki i zmęczenie.</li>
   <li>Tętno z nadgarstka bywa błędne. Pasek piersiowy da pewniejszy wynik.</li>

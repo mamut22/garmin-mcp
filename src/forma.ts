@@ -20,7 +20,7 @@ import { garminBajty, garminGet } from "./garmin";
 import { poChorobie, type Dziennik } from "./dziennik";
 
 /** Zmiana wersji przelicza wszystkie biegi od nowa. */
-const WERSJA = 2;
+const WERSJA = 3;
 const PREFIKS = `forma:${WERSJA}:`;
 const CFG_KEY = "biegapka:forma:cfg";
 
@@ -28,6 +28,13 @@ export const WSP = { szosa: 1, las: 1.05, piasek: 1.15 } as const;
 const OSLONA = { szosa: 0.5, las: 0.25, piasek: 0.8 } as const; // część wiatru z 10 m, która dociera do biegacza
 const K_WIATR = 0.02;
 const MIN_OKIEN = 10; // 5 minut użytecznych odcinków
+// Ustalone na 162 biegach jednej osoby z lat 2025–2026, wiatr sprawdzony krzyżowo między latami:
+export const OKNO = { od: 0.55, do: 0.785 } as const; // część rezerwy tętna
+const F0 = 0.646; // tętno odniesienia: do niego przeliczany jest każdy odcinek
+const NA_TETNO = 0.65; // indeks spada o ok. 0,5% na każde uderzenie (0,65 na całą rezerwę)
+export const NA_WIATR = 0.013; // na 1 m/s, ponad fizyczną poprawkę oporu
+const WIATR0 = 3;
+const CZAS_INDEKSU = 7200, CZAS_ZAPISU = 3 * 3600; // po 2 h zmęczenie zaniża indeks; podejścia z pierwszych 3 h
 export const UPAL_C = 25;
 export const WIATR_MS = 5;
 export const SNIEG_CM = 3;
@@ -220,7 +227,7 @@ export function policzBieg(z: Zapis, cfg: Cfg, o: Dodatki): Omit<Wynik, "d" | "k
   const pusty = { tr: (o.teren ? 1 : 0) as 0 | 1, n: 0, x: null, ps: 0, po: 0, gn: 0, t: o.pogoda?.temp ?? null, w: o.pogoda?.wiatr ?? null, r: o.pogoda?.deszcz72 ?? null, sn: o.pogoda?.snieg ?? null, m: (o.plaze ? 1 : 0) as 0 | 1 };
   if (z.n < 300) return pusty;
   // siatka co 1 s
-  const N = Math.min(Math.round(z.t[z.n - 1] - z.t[0]) + 1, 16 * 3600);
+  const N = Math.min(Math.round(z.t[z.n - 1] - z.t[0]) + 1, CZAS_ZAPISU);
   const siatka = (src: Float32Array): Float64Array => {
     const y = new Float64Array(N).fill(NaN);
     let j = -1; // ostatnia poprawna próbka
@@ -268,12 +275,13 @@ export function policzBieg(z: Zapis, cfg: Cfg, o: Dodatki): Omit<Wynik, "d" | "k
   const kat = ((o.pogoda?.skad ?? 0) * Math.PI) / 180, W = o.pogoda?.wiatr ?? 0;
   const podl = o.teren ? "las" : "szosa";
 
-  const koszt = new Float64Array(N), surowy = new Float64Array(N), g = new Float64Array(N);
+  const koszt = new Float64Array(N), surowy = new Float64Array(N), g = new Float64Array(N), marsz = new Uint8Array(N);
   for (let i = 0; i < N; i++) {
     const a = Math.max(0, i - 20), b = Math.min(N - 1, i + 20), dx = ds[b] - ds[a];
     const nach = dx > 15 ? Math.max(-0.4, Math.min(0.4, (wys[b] - wys[a]) / dx)) : 0;
     g[i] = nach;
     const m = (maKad && kd[i] < 70) || v[i] < 1.4;
+    marsz[i] = m ? 1 : 0;
     const k = (i / 10) | 0, rodzaj = piasek[k] ? "piasek" : podl;
     const wx = -W * OSLONA[rodzaj] * Math.sin(kat), wy = -W * OSLONA[rodzaj] * Math.cos(kat);
     const jest = ux[k] !== 0 || uy[k] !== 0;
@@ -288,20 +296,22 @@ export function policzBieg(z: Zapis, cfg: Cfg, o: Dodatki): Omit<Wynik, "d" | "k
   const rez = cfg.hrMax - cfg.hrSpocz;
   const wyn: { s: number; x: number; ps: number; xs: number }[] = [], gora: number[] = [];
   for (let s = 600; s + 30 <= N; s += 30) {
-    let sh = 0, sy = 0, sys = 0, sg = 0, sw = 0, svz = 0, sp = 0, vmin = 9, vm30 = 9, zl = 0, gt = 0;
-    for (let i = s - 60; i < s + 30; i++) { if (v[i] < vmin) vmin = v[i]; if (i >= s - 30) zl |= zle[i]; }
+    let sh = 0, sy = 0, sys = 0, sg = 0, sw = 0, svz = 0, sp = 0, vmin = 9, vm30 = 9, zl = 0, gt = 0, mr = 0;
+    for (let i = s - 60; i < s + 30; i++) { if (v[i] < vmin) vmin = v[i]; mr += marsz[i]; if (i >= s - 30) zl |= zle[i]; }
     for (let i = s; i < s + 30; i++) { sh += h[i]; sy += y[i]; sys += ys[i]; sg += gl[i]; sw += wys[i]; svz += vz[i]; sp += piasek[(i / 10) | 0]; gt += g[i]; if (v[i] < vm30) vm30 = v[i]; }
     if (zl) continue;
     const hr = sh / 30, f = (hr - cfg.hrSpocz) / rez, wm = sw / 30;
     // podejścia: nachylenie od 10%, przeliczone na 63% rezerwy tętna
     if (gt / 30 >= 0.1 && vm30 > 0.4 && f >= 0.52 && f <= 0.76) gora.push(((svz / 30) * 3600 * 0.63) / f);
-    if (vmin < 0.7 || f < 0.59 || f > 0.71 || sg / 30 < -0.25 || sg / 30 > 0.3) continue;
-    const A = Math.max(0.5, 1 - (0.063 * Math.max(0, wm - 300)) / 1000);
+    // indeks tylko z biegu po łagodnym terenie: marsz i strome odcinki zaniżały go o 10–30%
+    if (s >= CZAS_INDEKSU || vmin < 0.7 || mr > 4 || f < OKNO.od || f > OKNO.do || sg / 30 < -0.05 || sg / 30 > 0.08) continue;
+    const A = Math.max(0.5, 1 - (0.063 * Math.max(0, wm - 300)) / 1000) / (1 + NA_TETNO * (f - F0));
     wyn.push({ s, x: (3.5 + sy / 30 / f) / A, xs: (3.5 + sys / 30 / f) / A, ps: sp / 30 });
   }
   // sypki piasek: odcinek na plaży dużo słabszy od zwykłego poziomu biegacza nie mówi nic o formie
   const uzyte = wyn.filter((q) => !(q.ps > 0.5 && o.odniesienie != null && q.x < 0.8 * o.odniesienie));
   const po = wyn.length - uzyte.length;
+  const kw = o.pogoda ? 1 + NA_WIATR * (Math.min(10, W) - WIATR0) : 1;
   const r1 = (x: number | null) => (x == null ? null : Math.round(x * 10) / 10);
   const dosc = uzyte.length >= MIN_OKIEN;
   const pol = uzyte.length >> 1;
@@ -312,9 +322,9 @@ export function policzBieg(z: Zapis, cfg: Cfg, o: Dodatki): Omit<Wynik, "d" | "k
   return {
     ...pusty,
     n: uzyte.length,
-    x: dosc ? r1(mediana(uzyte.map((q) => q.x))) : null,
+    x: dosc ? r1(mediana(uzyte.map((q) => q.x))! * kw) : null,
     ps: Math.round((100 * ileP) / Math.max(1, ileGps)),
-    px: naPiasku.length >= MIN_OKIEN ? r1(mediana(naPiasku.map((q) => q.xs))) : null,
+    px: naPiasku.length >= MIN_OKIEN ? r1(mediana(naPiasku.map((q) => q.xs))! * kw) : null,
     po,
     g: gora.length >= MIN_OKIEN ? Math.round(mediana(gora)!) : null,
     gn: gora.length,
@@ -490,7 +500,7 @@ export function waga(w: Wynik, id?: string, dz?: Dziennik): number {
   if (dz && poChorobie(dz, w.d)) return 0;
   const bl = id && dz ? dz.bloto[id] ?? 0 : 0;
   return (w.ps >= 30 ? 0.5 : 1) * ((w.t ?? 0) >= UPAL_C ? 0.5 : 1) * ((w.w ?? 0) >= WIATR_MS ? 0.7 : 1)
-    * (w.tr && (w.sn ?? 0) >= SNIEG_CM ? 0.5 : 1) * (bl === 2 ? 0.5 : bl === 1 ? 0.8 : 1) * ((w.se ?? 9) < MALO_SNU_H ? 0.7 : 1);
+    * (w.tr && (w.sn ?? 0) >= SNIEG_CM ? 0.5 : 1) * (bl === 2 ? 0.5 : bl === 1 ? 0.8 : 1);
 }
 export function medianaWazona(xs: [number, number][]): number | null {
   if (!xs.length) return null;
@@ -531,7 +541,7 @@ export function wplywy(wyniki: Map<string, Wynik>, dz: Dziennik): Wplyw[] {
   const istotne = (r: number, n: number) => Math.abs(r) * Math.sqrt((n - 2) / Math.max(1e-9, 1 - r * r)) > 2.8; // ok. p < 0,01, bo sprawdzamy kilka czynników
   const cechy: [string, (w: Wynik) => number | null | undefined][] = [
     ["Sen (na godzinę)", (w) => w.se], ["Stres dzień wcześniej (na 10 pkt)", (w) => (w.st == null ? null : w.st / 10)],
-    ["Temperatura (na 10°C)", (w) => (w.t == null ? null : w.t / 10)], ["Kawa (na filiżankę)", (w) => dz.dni[w.d]?.kawa],
+    ["Temperatura (na 10°C)", (w) => (w.t == null ? null : w.t / 10)], ["Wiatr, po poprawce (na 1 m/s)", (w) => w.w], ["Kawa (na filiżankę)", (w) => dz.dni[w.d]?.kawa],
   ];
   return cechy.flatMap(([nazwa, f]) => {
     const p = odch.flatMap(({ y, w }): [number, number][] => { const x = f(w); return x == null ? [] : [[x, y]]; });
@@ -552,11 +562,21 @@ export function piasekZDanych(wyniki: Map<string, Wynik>): { wsp: number; ile: n
   return xs.length ? { wsp: Math.round(100 * mediana(xs)!) / 100, ile: xs.length } : null;
 }
 
-/** Usuwa wyniki i zapamiętane tętna: następne wejście liczy wszystko od nowa. */
+const CZYSC_KEY = "forma:czysc";
+/** Zleca usunięcie wyników i zapamiętanych tętn: potem wszystko liczy się od nowa. */
 export async function wyczysc(env: Env): Promise<void> {
-  const klucze = [...(await czytajWyniki(env)).keys()];
-  await Promise.all(klucze.slice(0, 45).map((k) => env.OAUTH_KV.delete(PREFIKS + k)));
+  await env.OAUTH_KV.put(CZYSC_KEY, JSON.stringify([...(await czytajWyniki(env)).keys()]), { expirationTtl: 3600 });
   await env.OAUTH_KV.delete(CFG_KEY);
+}
+/** Usuwa porcję zleconych wyników (darmowy Cloudflare: do 50 operacji na żądanie). Zwraca, czy zostało coś jeszcze. */
+export async function czyscPorcje(env: Env): Promise<boolean> {
+  const l = await env.OAUTH_KV.get<string[]>(CZYSC_KEY, "json");
+  if (!l) return false;
+  await Promise.all(l.slice(0, 40).map((k) => env.OAUTH_KV.delete(PREFIKS + k)));
+  const reszta = l.slice(40);
+  if (reszta.length) await env.OAUTH_KV.put(CZYSC_KEY, JSON.stringify(reszta), { expirationTtl: 3600 });
+  else await env.OAUTH_KV.delete(CZYSC_KEY);
+  return reszta.length > 0;
 }
 
 export const OPIS_METODY = "Indeks formy to szacunek w punktach, nie pomiar VO2max i nie wartość porównywalna z Garminem ani z innymi osobami. Znaczenie ma zmiana trendu: pojedynczy bieg waha się o ok. 2–4 pkt. Szosa i teren mają osobne trendy.";
