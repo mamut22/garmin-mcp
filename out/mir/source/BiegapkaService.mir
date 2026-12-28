@@ -1,0 +1,136 @@
+[ @file = "/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaService.mc"; @line = 3; @symbol_importdef<0> = [Toybox,3,7,13]; @symbol_importdef<1> = [Background,3,14,24]; ]
+import Toybox.Background;
+[ @file = "/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaService.mc"; @line = 4; @symbol_importdef<0> = [Toybox,4,7,13]; @symbol_importdef<1> = [Communications,4,14,28]; ]
+import Toybox.Communications;
+[ @file = "/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaService.mc"; @line = 5; @symbol_importdef<0> = [Toybox,5,7,13]; @symbol_importdef<1> = [Lang,5,14,18]; ]
+import Toybox.Lang;
+[ @file = "/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaService.mc"; @line = 6; @symbol_importdef<0> = [Toybox,6,7,13]; @symbol_importdef<1> = [PersistedContent,6,14,30]; ]
+import Toybox.PersistedContent;
+[ @file = "/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaService.mc"; @line = 7; @symbol_importdef<0> = [Toybox,7,7,13]; @symbol_importdef<1> = [System,7,14,20]; ]
+import Toybox.System;
+[ @file = "/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaService.mc"; @line = 10; background = true; @symbol_classdef = [BiegapkaService,10,6,21]; @symbol_extends<0> = [System,10,30,36]; @symbol_extends<1> = [ServiceDelegate,10,37,52]; ]
+class BiegapkaService extends System.ServiceDelegate {
+    [ @file = "/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaService.mc"; @line = 10; ]
+    <init> {
+    }
+    [ @file = "/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaService.mc"; @line = 10; ]
+    static
+    <init> {
+    }
+    [ @file = "/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaService.mc"; @line = 12; @symbol_functiondef = [initialize,12,13,23]; ]
+    function initialize() as Void {
+_home_runner_work_garmin_mcp_garmin_mcp_tarcza_source_BiegapkaService_mc_12_26_14_4_start:
+[ "/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaService.mc" 13 8 ]
+        symbol [ ServiceDelegate %tmp.2 13 8 23 ];
+        %tmp.2 = getv ? :ServiceDelegate;
+        symbol [ initialize %tmp.3 13 24 34 ];
+        %tmp.3 = getv function %tmp.2 :initialize;
+        invoke %tmp.2 %tmp.3();
+_home_runner_work_garmin_mcp_garmin_mcp_tarcza_source_BiegapkaService_mc_12_26_14_4_stop:
+    }
+    [ @file = "/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaService.mc"; @line = 16; @symbol_functiondef = [onTemporalEvent,16,13,28]; ]
+    function onTemporalEvent() as Void {
+_home_runner_work_garmin_mcp_garmin_mcp_tarcza_source_BiegapkaService_mc_16_39_26_4_start:
+[ "/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaService.mc" 17 8 ]
+        symbol [ Communications %tmp.1 17 8 22 ];
+        %tmp.1 = getm $.Toybox.Communications;
+        symbol [ makeWebRequest %tmp.2 17 23 37 ];
+        %tmp.2 = getv function %tmp.1 :makeWebRequest;
+        symbol [ Stale %tmp.4 18 12 17 ];
+        %tmp.4 = getv ? :Stale;
+        symbol [ URL %tmp.5 18 18 21 ];
+        %tmp.5 = getv %tmp.4 :URL;
+        %tmp.6 = newd 1;
+        %tmp.7 = "kod";
+        %tmp.8 = self;
+        symbol [ kodZegarka %tmp.9 19 23 33 ];
+        %tmp.9 = getv function %tmp.8 :kodZegarka;
+        %tmp.10 = invoke %tmp.8 %tmp.9();
+        %tmp.11 = dup %tmp.6;
+        %tmp.12 = aputv %tmp.11 %tmp.7 %tmp.10;
+        %tmp.13 = newd 2;
+        %tmp.15 = const :method;
+        symbol [ method %tmp.15 21 17 23 const ];
+        symbol [ Communications %tmp.16 21 27 41 ];
+        %tmp.16 = getm $.Toybox.Communications;
+        symbol [ HTTP_REQUEST_METHOD_GET %tmp.17 21 42 65 ];
+        %tmp.17 = getv %tmp.16 :HTTP_REQUEST_METHOD_GET;
+        %tmp.18 = dup %tmp.13;
+        %tmp.19 = aputv %tmp.18 %tmp.15 %tmp.17;
+        %tmp.21 = const :responseType;
+        symbol [ responseType %tmp.21 22 17 29 const ];
+        symbol [ Communications %tmp.22 22 33 47 ];
+        %tmp.22 = getm $.Toybox.Communications;
+        symbol [ HTTP_RESPONSE_CONTENT_TYPE_JSON %tmp.23 22 48 79 ];
+        %tmp.23 = getv %tmp.22 :HTTP_RESPONSE_CONTENT_TYPE_JSON;
+        %tmp.24 = dup %tmp.19;
+        %tmp.25 = aputv %tmp.24 %tmp.21 %tmp.23;
+        %tmp.26 = self;
+        symbol [ method %tmp.27 24 12 18 ];
+        %tmp.27 = getv function %tmp.26 :method;
+        %tmp.29 = const :poOdpowiedzi;
+        symbol [ poOdpowiedzi %tmp.29 24 20 32 const ];
+        %tmp.30 = invoke %tmp.26 %tmp.27(%tmp.29);
+        invoke %tmp.1 %tmp.2(%tmp.5, %tmp.12, %tmp.25, %tmp.30);
+_home_runner_work_garmin_mcp_garmin_mcp_tarcza_source_BiegapkaService_mc_16_39_26_4_stop:
+    }
+    [ @file = "/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaService.mc"; @line = 28; @symbol_functiondef = [poOdpowiedzi,28,13,25]; @symbol_param<0> = [kodHttp,28,26,33]; @symbol_param<0>_type<0> = [Number,28,37,43]; @symbol_param<1> = [dane,28,45,49]; @symbol_param<1>_type<0> = [ByteArray,28,61,70]; @symbol_param<1>_type<1> = [Dictionary,28,74,84]; @symbol_param<1>_type<2> = [String,28,88,94]; @symbol_param<1>_type<3> = [PersistedContent,28,98,114]; @symbol_param<1>_type<4> = [Iterator,28,115,123]; ]
+    function poOdpowiedzi(kodHttp as Number, dane as Null or ByteArray or Dictionary or String or PersistedContent.Iterator) as Void {
+_home_runner_work_garmin_mcp_garmin_mcp_tarcza_source_BiegapkaService_mc_28_133_34_4_start:
+[ "/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaService.mc" 29 8 ]
+_home_runner_work_garmin_mcp_garmin_mcp_tarcza_source_BiegapkaService_mc_29_8_33_8_if_stmt:
+_home_runner_work_garmin_mcp_garmin_mcp_tarcza_source_BiegapkaService_mc_29_12_29_46_begin:
+        %tmp.1 = lgetv %kodHttp;
+        symbol [ kodHttp %tmp.1 29 12 19 ];
+        %tmp.2 = 200;
+        %tmp.3 = eq %tmp.1 %tmp.2;
+        bf %tmp.3 @_home_runner_work_garmin_mcp_garmin_mcp_tarcza_source_BiegapkaService_mc_29_8_33_8_if_else_false;
+_home_runner_work_garmin_mcp_garmin_mcp_tarcza_source_BiegapkaService_mc_29_30_29_46_true:
+        %tmp.4 = lgetv %dane;
+        symbol [ dane %tmp.4 29 30 34 ];
+        symbol [ Dictionary %tmp.6 29 46 56 ];
+        %tmp.6 = getv ? :Dictionary;
+        %tmp.7 = isa %tmp.4 %tmp.6;
+        push %tmp.7;
+_home_runner_work_garmin_mcp_garmin_mcp_tarcza_source_BiegapkaService_mc_29_30_29_46_end:
+        %tmp.8 = phi [%tmp.3 @_home_runner_work_garmin_mcp_garmin_mcp_tarcza_source_BiegapkaService_mc_29_12_29_46_begin] [%tmp.7 @_home_runner_work_garmin_mcp_garmin_mcp_tarcza_source_BiegapkaService_mc_29_30_29_46_true] [%tmp.8 @_home_runner_work_garmin_mcp_garmin_mcp_tarcza_source_BiegapkaService_mc_29_30_29_46_end];
+        bf %tmp.8 @_home_runner_work_garmin_mcp_garmin_mcp_tarcza_source_BiegapkaService_mc_29_8_33_8_if_else_false;
+_home_runner_work_garmin_mcp_garmin_mcp_tarcza_source_BiegapkaService_mc_29_8_33_8_if_true:
+_home_runner_work_garmin_mcp_garmin_mcp_tarcza_source_BiegapkaService_mc_29_58_31_8_start:
+[ "/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaService.mc" 30 12 ]
+        symbol [ Background %tmp.9 30 12 22 ];
+        %tmp.9 = getm $.Toybox.Background;
+        symbol [ exit %tmp.10 30 23 27 ];
+        %tmp.10 = getv function %tmp.9 :exit;
+        %tmp.11 = lgetv %dane;
+        symbol [ dane %tmp.11 30 28 32 ];
+        %tmp.12 = as %tmp.11 { (Dictionary) };
+        invoke %tmp.9 %tmp.10(%tmp.12);
+_home_runner_work_garmin_mcp_garmin_mcp_tarcza_source_BiegapkaService_mc_29_58_31_8_stop:
+        goto @_home_runner_work_garmin_mcp_garmin_mcp_tarcza_source_BiegapkaService_mc_29_8_33_8_if_end;
+_home_runner_work_garmin_mcp_garmin_mcp_tarcza_source_BiegapkaService_mc_29_8_33_8_if_else_false:
+_home_runner_work_garmin_mcp_garmin_mcp_tarcza_source_BiegapkaService_mc_31_15_33_8_start:
+[ "/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaService.mc" 32 12 ]
+        symbol [ Background %tmp.13 32 12 22 ];
+        %tmp.13 = getm $.Toybox.Background;
+        symbol [ exit %tmp.14 32 23 27 ];
+        %tmp.14 = getv function %tmp.13 :exit;
+        %tmp.15 = newd 2;
+        %tmp.16 = "s";
+        %tmp.17 = "blad";
+        %tmp.18 = dup %tmp.15;
+        %tmp.19 = aputv %tmp.18 %tmp.16 %tmp.17;
+        %tmp.20 = "http";
+        %tmp.21 = lgetv %kodHttp;
+        symbol [ kodHttp %tmp.21 32 55 62 ];
+        %tmp.22 = dup %tmp.19;
+        %tmp.23 = aputv %tmp.22 %tmp.20 %tmp.21;
+        invoke %tmp.13 %tmp.14(%tmp.23);
+_home_runner_work_garmin_mcp_garmin_mcp_tarcza_source_BiegapkaService_mc_31_15_33_8_stop:
+_home_runner_work_garmin_mcp_garmin_mcp_tarcza_source_BiegapkaService_mc_29_8_33_8_if_end:
+_home_runner_work_garmin_mcp_garmin_mcp_tarcza_source_BiegapkaService_mc_28_133_34_4_stop:
+    }
+}
+[ @file = "/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaService.mc"; @line = 3; ]
+<init> {
+}

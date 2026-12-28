@@ -1,0 +1,588 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<debugInfo>
+    <manifest filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/manifest.xml"/>
+    <pcToLineNum>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaService.mc" id="1" lineNum="10" parent="globals/BiegapkaService" pc="268435460" symbol="&lt;init&gt;"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaApp.mc" id="2" lineNum="19" parent="globals" pc="268435472" symbol="kodZegarka"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaApp.mc" id="2" lineNum="20" parent="globals" pc="268435483" symbol="kodZegarka"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaApp.mc" id="2" lineNum="21" parent="globals" pc="268435500" symbol="kodZegarka"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaApp.mc" id="2" lineNum="22" parent="globals" pc="268435506" symbol="kodZegarka"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaApp.mc" id="2" lineNum="24" parent="globals" pc="268435515" symbol="kodZegarka"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaApp.mc" id="2" lineNum="25" parent="globals" pc="268435524" symbol="kodZegarka"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaApp.mc" id="2" lineNum="26" parent="globals" pc="268435537" symbol="kodZegarka"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaApp.mc" id="2" lineNum="28" parent="globals" pc="268435554" symbol="kodZegarka"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaApp.mc" id="3" lineNum="32" parent="globals/BiegapkaApp" pc="268435562" symbol="&lt;init&gt;"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaService.mc" id="4" lineNum="28" parent="globals/BiegapkaService" pc="268435574" symbol="poOdpowiedzi"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaService.mc" id="4" lineNum="29" parent="globals/BiegapkaService" pc="268435576" symbol="poOdpowiedzi"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaService.mc" id="4" lineNum="30" parent="globals/BiegapkaService" pc="268435600" symbol="poOdpowiedzi"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaService.mc" id="4" lineNum="32" parent="globals/BiegapkaService" pc="268435618" symbol="poOdpowiedzi"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaService.mc" id="5" lineNum="16" parent="globals/BiegapkaService" pc="268435647" symbol="onTemporalEvent"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaService.mc" id="5" lineNum="17" parent="globals/BiegapkaService" pc="268435649" symbol="onTemporalEvent"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaService.mc" id="6" lineNum="12" parent="globals/BiegapkaService" pc="268435718" symbol="initialize"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaService.mc" id="6" lineNum="13" parent="globals/BiegapkaService" pc="268435720" symbol="initialize"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaApp.mc" id="7" lineNum="38" parent="globals/BiegapkaApp" pc="268435733" symbol="onStart"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaApp.mc" id="8" lineNum="49" parent="globals/BiegapkaApp" pc="268435736" symbol="getServiceDelegate"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaApp.mc" id="8" lineNum="50" parent="globals/BiegapkaApp" pc="268435738" symbol="getServiceDelegate"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaApp.mc" id="9" lineNum="44" parent="globals/BiegapkaApp" pc="268435764" symbol="getInitialView"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaApp.mc" id="9" lineNum="45" parent="globals/BiegapkaApp" pc="268435766" symbol="getInitialView"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaApp.mc" id="9" lineNum="46" parent="globals/BiegapkaApp" pc="268435778" symbol="getInitialView"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaApp.mc" id="10" lineNum="34" parent="globals/BiegapkaApp" pc="268435804" symbol="initialize"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaApp.mc" id="10" lineNum="35" parent="globals/BiegapkaApp" pc="268435806" symbol="initialize"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaApp.mc" id="11" lineNum="54" parent="globals/BiegapkaApp" pc="268435819" symbol="onBackgroundData"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaApp.mc" id="11" lineNum="55" parent="globals/BiegapkaApp" pc="268435822" symbol="onBackgroundData"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaApp.mc" id="11" lineNum="56" parent="globals/BiegapkaApp" pc="268435825" symbol="onBackgroundData"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaApp.mc" id="11" lineNum="57" parent="globals/BiegapkaApp" pc="268435840" symbol="onBackgroundData"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaApp.mc" id="11" lineNum="59" parent="globals/BiegapkaApp" pc="268435853" symbol="onBackgroundData"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaApp.mc" id="11" lineNum="60" parent="globals/BiegapkaApp" pc="268435925" symbol="onBackgroundData"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaApp.mc" id="11" lineNum="61" parent="globals/BiegapkaApp" pc="268435945" symbol="onBackgroundData"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaApp.mc" id="11" lineNum="62" parent="globals/BiegapkaApp" pc="268435979" symbol="onBackgroundData"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaApp.mc" id="11" lineNum="65" parent="globals/BiegapkaApp" pc="268436001" symbol="onBackgroundData"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaApp.mc" id="11" lineNum="67" parent="globals/BiegapkaApp" pc="268436035" symbol="onBackgroundData"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaApp.mc" id="11" lineNum="68" parent="globals/BiegapkaApp" pc="268436071" symbol="onBackgroundData"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaApp.mc" id="12" lineNum="71" parent="globals/BiegapkaApp" pc="268436083" symbol="zaplanujPobieranie"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaApp.mc" id="12" lineNum="72" parent="globals/BiegapkaApp" pc="268436085" symbol="zaplanujPobieranie"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaApp.mc" id="12" lineNum="73" parent="globals/BiegapkaApp" pc="268436100" symbol="zaplanujPobieranie"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaApp.mc" id="13" lineNum="41" parent="globals/BiegapkaApp" pc="268436141" symbol="onStop"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/out/gen/006-B4024-00/source/Rez.mcgen" id="14" lineNum="631" parent="globals/Rez" pc="268436144" symbol="&lt;init&gt;"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="15" lineNum="15" parent="globals/BiegapkaView" pc="268436164" symbol="&lt;init&gt;"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="16" lineNum="222" parent="globals/BiegapkaView" pc="268436176" symbol="stanLeku"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="16" lineNum="223" parent="globals/BiegapkaView" pc="268436179" symbol="stanLeku"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="16" lineNum="224" parent="globals/BiegapkaView" pc="268436189" symbol="stanLeku"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="16" lineNum="225" parent="globals/BiegapkaView" pc="268436218" symbol="stanLeku"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="16" lineNum="227" parent="globals/BiegapkaView" pc="268436223" symbol="stanLeku"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="16" lineNum="228" parent="globals/BiegapkaView" pc="268436296" symbol="stanLeku"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="16" lineNum="229" parent="globals/BiegapkaView" pc="268436317" symbol="stanLeku"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="16" lineNum="231" parent="globals/BiegapkaView" pc="268436326" symbol="stanLeku"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="16" lineNum="232" parent="globals/BiegapkaView" pc="268436344" symbol="stanLeku"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="16" lineNum="233" parent="globals/BiegapkaView" pc="268436347" symbol="stanLeku"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="16" lineNum="234" parent="globals/BiegapkaView" pc="268436363" symbol="stanLeku"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="16" lineNum="235" parent="globals/BiegapkaView" pc="268436370" symbol="stanLeku"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="16" lineNum="235" parent="globals/BiegapkaView" pc="268436386" symbol="stanLeku"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="16" lineNum="236" parent="globals/BiegapkaView" pc="268436392" symbol="stanLeku"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="16" lineNum="237" parent="globals/BiegapkaView" pc="268436402" symbol="stanLeku"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="16" lineNum="237" parent="globals/BiegapkaView" pc="268436432" symbol="stanLeku"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="16" lineNum="238" parent="globals/BiegapkaView" pc="268436438" symbol="stanLeku"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="16" lineNum="239" parent="globals/BiegapkaView" pc="268436481" symbol="stanLeku"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="16" lineNum="240" parent="globals/BiegapkaView" pc="268436509" symbol="stanLeku"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="16" lineNum="241" parent="globals/BiegapkaView" pc="268436523" symbol="stanLeku"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="16" lineNum="243" parent="globals/BiegapkaView" pc="268436544" symbol="stanLeku"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="16" lineNum="244" parent="globals/BiegapkaView" pc="268436556" symbol="stanLeku"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="16" lineNum="247" parent="globals/BiegapkaView" pc="268436573" symbol="stanLeku"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="16" lineNum="248" parent="globals/BiegapkaView" pc="268436579" symbol="stanLeku"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="16" lineNum="250" parent="globals/BiegapkaView" pc="268436600" symbol="stanLeku"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="17" lineNum="281" parent="globals/BiegapkaView" pc="268436606" symbol="daneStare"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="17" lineNum="282" parent="globals/BiegapkaView" pc="268436609" symbol="daneStare"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="17" lineNum="283" parent="globals/BiegapkaView" pc="268436628" symbol="daneStare"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="17" lineNum="284" parent="globals/BiegapkaView" pc="268436644" symbol="daneStare"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="17" lineNum="286" parent="globals/BiegapkaView" pc="268436649" symbol="daneStare"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="18" lineNum="175" parent="globals/BiegapkaView" pc="268436673" symbol="rysujSlady"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="18" lineNum="176" parent="globals/BiegapkaView" pc="268436675" symbol="rysujSlady"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="18" lineNum="177" parent="globals/BiegapkaView" pc="268436688" symbol="rysujSlady"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="18" lineNum="178" parent="globals/BiegapkaView" pc="268436712" symbol="rysujSlady"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="19" lineNum="167" parent="globals/BiegapkaView" pc="268436737" symbol="rysujSerce"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="19" lineNum="168" parent="globals/BiegapkaView" pc="268436739" symbol="rysujSerce"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="19" lineNum="169" parent="globals/BiegapkaView" pc="268436756" symbol="rysujSerce"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="19" lineNum="170" parent="globals/BiegapkaView" pc="268436778" symbol="rysujSerce"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="19" lineNum="171" parent="globals/BiegapkaView" pc="268436800" symbol="rysujSerce"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="20" lineNum="325" parent="globals/BiegapkaView" pc="268436881" symbol="liczba"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="20" lineNum="326" parent="globals/BiegapkaView" pc="268436884" symbol="liczba"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="20" lineNum="327" parent="globals/BiegapkaView" pc="268436891" symbol="liczba"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="20" lineNum="328" parent="globals/BiegapkaView" pc="268436906" symbol="liczba"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="20" lineNum="330" parent="globals/BiegapkaView" pc="268436912" symbol="liczba"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="20" lineNum="331" parent="globals/BiegapkaView" pc="268436957" symbol="liczba"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="20" lineNum="333" parent="globals/BiegapkaView" pc="268436969" symbol="liczba"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="21" lineNum="253" parent="globals/BiegapkaView" pc="268436971" symbol="tetno"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="21" lineNum="254" parent="globals/BiegapkaView" pc="268436974" symbol="tetno"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="21" lineNum="255" parent="globals/BiegapkaView" pc="268436986" symbol="tetno"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="21" lineNum="256" parent="globals/BiegapkaView" pc="268437003" symbol="tetno"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="21" lineNum="258" parent="globals/BiegapkaView" pc="268437014" symbol="tetno"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="21" lineNum="259" parent="globals/BiegapkaView" pc="268437029" symbol="tetno"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="21" lineNum="260" parent="globals/BiegapkaView" pc="268437046" symbol="tetno"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="21" lineNum="261" parent="globals/BiegapkaView" pc="268437055" symbol="tetno"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="21" lineNum="262" parent="globals/BiegapkaView" pc="268437086" symbol="tetno"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="21" lineNum="265" parent="globals/BiegapkaView" pc="268437100" symbol="tetno"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="22" lineNum="290" parent="globals/BiegapkaView" pc="268437102" symbol="krotkaNazwa"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="22" lineNum="291" parent="globals/BiegapkaView" pc="268437105" symbol="krotkaNazwa"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="22" lineNum="292" parent="globals/BiegapkaView" pc="268437121" symbol="krotkaNazwa"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="22" lineNum="294" parent="globals/BiegapkaView" pc="268437130" symbol="krotkaNazwa"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="22" lineNum="295" parent="globals/BiegapkaView" pc="268437137" symbol="krotkaNazwa"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="22" lineNum="296" parent="globals/BiegapkaView" pc="268437144" symbol="krotkaNazwa"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="22" lineNum="297" parent="globals/BiegapkaView" pc="268437154" symbol="krotkaNazwa"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="22" lineNum="298" parent="globals/BiegapkaView" pc="268437170" symbol="krotkaNazwa"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="22" lineNum="299" parent="globals/BiegapkaView" pc="268437188" symbol="krotkaNazwa"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="22" lineNum="300" parent="globals/BiegapkaView" pc="268437205" symbol="krotkaNazwa"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="22" lineNum="301" parent="globals/BiegapkaView" pc="268437231" symbol="krotkaNazwa"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="22" lineNum="302" parent="globals/BiegapkaView" pc="268437261" symbol="krotkaNazwa"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="22" lineNum="303" parent="globals/BiegapkaView" pc="268437274" symbol="krotkaNazwa"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="22" lineNum="305" parent="globals/BiegapkaView" pc="268437280" symbol="krotkaNazwa"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="22" lineNum="307" parent="globals/BiegapkaView" pc="268437287" symbol="krotkaNazwa"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="22" lineNum="309" parent="globals/BiegapkaView" pc="268437297" symbol="krotkaNazwa"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="22" lineNum="312" parent="globals/BiegapkaView" pc="268437314" symbol="krotkaNazwa"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="23" lineNum="182" parent="globals/BiegapkaView" pc="268437337" symbol="rysujPierscien"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="23" lineNum="183" parent="globals/BiegapkaView" pc="268437340" symbol="rysujPierscien"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="23" lineNum="184" parent="globals/BiegapkaView" pc="268437347" symbol="rysujPierscien"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="23" lineNum="185" parent="globals/BiegapkaView" pc="268437359" symbol="rysujPierscien"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="23" lineNum="186" parent="globals/BiegapkaView" pc="268437376" symbol="rysujPierscien"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="23" lineNum="187" parent="globals/BiegapkaView" pc="268437392" symbol="rysujPierscien"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="23" lineNum="188" parent="globals/BiegapkaView" pc="268437405" symbol="rysujPierscien"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="23" lineNum="189" parent="globals/BiegapkaView" pc="268437420" symbol="rysujPierscien"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="23" lineNum="190" parent="globals/BiegapkaView" pc="268437428" symbol="rysujPierscien"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="23" lineNum="192" parent="globals/BiegapkaView" pc="268437447" symbol="rysujPierscien"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="23" lineNum="193" parent="globals/BiegapkaView" pc="268437461" symbol="rysujPierscien"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="23" lineNum="194" parent="globals/BiegapkaView" pc="268437468" symbol="rysujPierscien"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="23" lineNum="196" parent="globals/BiegapkaView" pc="268437479" symbol="rysujPierscien"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="23" lineNum="200" parent="globals/BiegapkaView" pc="268437504" symbol="rysujPierscien"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="23" lineNum="201" parent="globals/BiegapkaView" pc="268437511" symbol="rysujPierscien"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="23" lineNum="202" parent="globals/BiegapkaView" pc="268437522" symbol="rysujPierscien"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="23" lineNum="203" parent="globals/BiegapkaView" pc="268437541" symbol="rysujPierscien"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="23" lineNum="204" parent="globals/BiegapkaView" pc="268437557" symbol="rysujPierscien"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="23" lineNum="205" parent="globals/BiegapkaView" pc="268437573" symbol="rysujPierscien"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="23" lineNum="206" parent="globals/BiegapkaView" pc="268437583" symbol="rysujPierscien"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="23" lineNum="207" parent="globals/BiegapkaView" pc="268437593" symbol="rysujPierscien"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="23" lineNum="208" parent="globals/BiegapkaView" pc="268437600" symbol="rysujPierscien"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="23" lineNum="209" parent="globals/BiegapkaView" pc="268437604" symbol="rysujPierscien"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="23" lineNum="210" parent="globals/BiegapkaView" pc="268437686" symbol="rysujPierscien"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="23" lineNum="211" parent="globals/BiegapkaView" pc="268437697" symbol="rysujPierscien"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="23" lineNum="212" parent="globals/BiegapkaView" pc="268437706" symbol="rysujPierscien"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="23" lineNum="213" parent="globals/BiegapkaView" pc="268437716" symbol="rysujPierscien"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="23" lineNum="215" parent="globals/BiegapkaView" pc="268437786" symbol="rysujPierscien"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="23" lineNum="216" parent="globals/BiegapkaView" pc="268437805" symbol="rysujPierscien"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="23" lineNum="217" parent="globals/BiegapkaView" pc="268437842" symbol="rysujPierscien"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="24" lineNum="315" parent="globals/BiegapkaView" pc="268437865" symbol="maCyfre"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="24" lineNum="316" parent="globals/BiegapkaView" pc="268437868" symbol="maCyfre"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="24" lineNum="317" parent="globals/BiegapkaView" pc="268437884" symbol="maCyfre"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="24" lineNum="318" parent="globals/BiegapkaView" pc="268437902" symbol="maCyfre"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="24" lineNum="319" parent="globals/BiegapkaView" pc="268437921" symbol="maCyfre"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="24" lineNum="322" parent="globals/BiegapkaView" pc="268437936" symbol="maCyfre"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="25" lineNum="29" parent="globals/BiegapkaView" pc="268437938" symbol="initialize"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="25" lineNum="30" parent="globals/BiegapkaView" pc="268437940" symbol="initialize"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="25" lineNum="31" parent="globals/BiegapkaView" pc="268437952" symbol="initialize"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="25" lineNum="32" parent="globals/BiegapkaView" pc="268437964" symbol="initialize"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="26" lineNum="152" parent="globals/BiegapkaView" pc="268438003" symbol="napis"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="26" lineNum="153" parent="globals/BiegapkaView" pc="268438006" symbol="napis"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="26" lineNum="154" parent="globals/BiegapkaView" pc="268438013" symbol="napis"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="26" lineNum="155" parent="globals/BiegapkaView" pc="268438030" symbol="napis"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="26" lineNum="156" parent="globals/BiegapkaView" pc="268438044" symbol="napis"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="26" lineNum="157" parent="globals/BiegapkaView" pc="268438058" symbol="napis"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="26" lineNum="158" parent="globals/BiegapkaView" pc="268438072" symbol="napis"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="26" lineNum="162" parent="globals/BiegapkaView" pc="268438121" symbol="napis"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="26" lineNum="163" parent="globals/BiegapkaView" pc="268438135" symbol="napis"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="27" lineNum="35" parent="globals/BiegapkaView" pc="268438156" symbol="onUpdate"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="27" lineNum="36" parent="globals/BiegapkaView" pc="268438159" symbol="onUpdate"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="27" lineNum="37" parent="globals/BiegapkaView" pc="268438168" symbol="onUpdate"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="27" lineNum="38" parent="globals/BiegapkaView" pc="268438177" symbol="onUpdate"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="27" lineNum="39" parent="globals/BiegapkaView" pc="268438184" symbol="onUpdate"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="27" lineNum="41" parent="globals/BiegapkaView" pc="268438191" symbol="onUpdate"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="27" lineNum="42" parent="globals/BiegapkaView" pc="268438211" symbol="onUpdate"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="27" lineNum="43" parent="globals/BiegapkaView" pc="268438219" symbol="onUpdate"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="27" lineNum="45" parent="globals/BiegapkaView" pc="268438252" symbol="onUpdate"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="27" lineNum="46" parent="globals/BiegapkaView" pc="268438271" symbol="onUpdate"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="27" lineNum="47" parent="globals/BiegapkaView" pc="268438274" symbol="onUpdate"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="27" lineNum="48" parent="globals/BiegapkaView" pc="268438289" symbol="onUpdate"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="27" lineNum="50" parent="globals/BiegapkaView" pc="268438296" symbol="onUpdate"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="27" lineNum="52" parent="globals/BiegapkaView" pc="268438328" symbol="onUpdate"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="27" lineNum="53" parent="globals/BiegapkaView" pc="268438340" symbol="onUpdate"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="27" lineNum="55" parent="globals/BiegapkaView" pc="268438365" symbol="onUpdate"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="27" lineNum="58" parent="globals/BiegapkaView" pc="268438404" symbol="onUpdate"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="27" lineNum="59" parent="globals/BiegapkaView" pc="268438411" symbol="onUpdate"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="27" lineNum="60" parent="globals/BiegapkaView" pc="268438416" symbol="onUpdate"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="27" lineNum="61" parent="globals/BiegapkaView" pc="268438433" symbol="onUpdate"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="27" lineNum="62" parent="globals/BiegapkaView" pc="268438451" symbol="onUpdate"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="27" lineNum="63" parent="globals/BiegapkaView" pc="268438464" symbol="onUpdate"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="27" lineNum="64" parent="globals/BiegapkaView" pc="268438474" symbol="onUpdate"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="27" lineNum="65" parent="globals/BiegapkaView" pc="268438487" symbol="onUpdate"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="27" lineNum="67" parent="globals/BiegapkaView" pc="268438525" symbol="onUpdate"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="27" lineNum="70" parent="globals/BiegapkaView" pc="268438532" symbol="onUpdate"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="27" lineNum="73" parent="globals/BiegapkaView" pc="268438569" symbol="onUpdate"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="27" lineNum="74" parent="globals/BiegapkaView" pc="268438585" symbol="onUpdate"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="27" lineNum="76" parent="globals/BiegapkaView" pc="268438590" symbol="onUpdate"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="27" lineNum="77" parent="globals/BiegapkaView" pc="268438597" symbol="onUpdate"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="27" lineNum="78" parent="globals/BiegapkaView" pc="268438604" symbol="onUpdate"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="27" lineNum="79" parent="globals/BiegapkaView" pc="268438614" symbol="onUpdate"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="27" lineNum="80" parent="globals/BiegapkaView" pc="268438650" symbol="onUpdate"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="27" lineNum="81" parent="globals/BiegapkaView" pc="268438689" symbol="onUpdate"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="27" lineNum="82" parent="globals/BiegapkaView" pc="268438702" symbol="onUpdate"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="27" lineNum="83" parent="globals/BiegapkaView" pc="268438726" symbol="onUpdate"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="27" lineNum="84" parent="globals/BiegapkaView" pc="268438733" symbol="onUpdate"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="27" lineNum="86" parent="globals/BiegapkaView" pc="268438743" symbol="onUpdate"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="27" lineNum="87" parent="globals/BiegapkaView" pc="268438762" symbol="onUpdate"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="27" lineNum="88" parent="globals/BiegapkaView" pc="268438777" symbol="onUpdate"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="27" lineNum="89" parent="globals/BiegapkaView" pc="268438790" symbol="onUpdate"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="27" lineNum="90" parent="globals/BiegapkaView" pc="268438804" symbol="onUpdate"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="27" lineNum="92" parent="globals/BiegapkaView" pc="268438822" symbol="onUpdate"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="27" lineNum="93" parent="globals/BiegapkaView" pc="268438834" symbol="onUpdate"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="27" lineNum="94" parent="globals/BiegapkaView" pc="268438861" symbol="onUpdate"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="27" lineNum="96" parent="globals/BiegapkaView" pc="268438894" symbol="onUpdate"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="27" lineNum="98" parent="globals/BiegapkaView" pc="268438918" symbol="onUpdate"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="27" lineNum="100" parent="globals/BiegapkaView" pc="268438949" symbol="onUpdate"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="27" lineNum="105" parent="globals/BiegapkaView" pc="268438983" symbol="onUpdate"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="27" lineNum="106" parent="globals/BiegapkaView" pc="268439030" symbol="onUpdate"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="27" lineNum="109" parent="globals/BiegapkaView" pc="268439066" symbol="onUpdate"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="27" lineNum="110" parent="globals/BiegapkaView" pc="268439089" symbol="onUpdate"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="27" lineNum="111" parent="globals/BiegapkaView" pc="268439109" symbol="onUpdate"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="27" lineNum="113" parent="globals/BiegapkaView" pc="268439180" symbol="onUpdate"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="27" lineNum="114" parent="globals/BiegapkaView" pc="268439196" symbol="onUpdate"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="27" lineNum="115" parent="globals/BiegapkaView" pc="268439221" symbol="onUpdate"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="27" lineNum="116" parent="globals/BiegapkaView" pc="268439235" symbol="onUpdate"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="27" lineNum="117" parent="globals/BiegapkaView" pc="268439264" symbol="onUpdate"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="27" lineNum="118" parent="globals/BiegapkaView" pc="268439277" symbol="onUpdate"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="27" lineNum="119" parent="globals/BiegapkaView" pc="268439300" symbol="onUpdate"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="27" lineNum="120" parent="globals/BiegapkaView" pc="268439306" symbol="onUpdate"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="27" lineNum="124" parent="globals/BiegapkaView" pc="268439344" symbol="onUpdate"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="27" lineNum="125" parent="globals/BiegapkaView" pc="268439360" symbol="onUpdate"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="27" lineNum="126" parent="globals/BiegapkaView" pc="268439365" symbol="onUpdate"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="27" lineNum="128" parent="globals/BiegapkaView" pc="268439369" symbol="onUpdate"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="27" lineNum="129" parent="globals/BiegapkaView" pc="268439385" symbol="onUpdate"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="27" lineNum="130" parent="globals/BiegapkaView" pc="268439393" symbol="onUpdate"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="27" lineNum="131" parent="globals/BiegapkaView" pc="268439411" symbol="onUpdate"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="27" lineNum="135" parent="globals/BiegapkaView" pc="268439458" symbol="onUpdate"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="27" lineNum="136" parent="globals/BiegapkaView" pc="268439474" symbol="onUpdate"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="27" lineNum="137" parent="globals/BiegapkaView" pc="268439482" symbol="onUpdate"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="27" lineNum="138" parent="globals/BiegapkaView" pc="268439497" symbol="onUpdate"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="27" lineNum="139" parent="globals/BiegapkaView" pc="268439518" symbol="onUpdate"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="27" lineNum="141" parent="globals/BiegapkaView" pc="268439544" symbol="onUpdate"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="27" lineNum="142" parent="globals/BiegapkaView" pc="268439551" symbol="onUpdate"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="27" lineNum="143" parent="globals/BiegapkaView" pc="268439581" symbol="onUpdate"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="27" lineNum="144" parent="globals/BiegapkaView" pc="268439591" symbol="onUpdate"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="27" lineNum="145" parent="globals/BiegapkaView" pc="268439597" symbol="onUpdate"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="27" lineNum="147" parent="globals/BiegapkaView" pc="268439607" symbol="onUpdate"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="28" lineNum="268" parent="globals/BiegapkaView" pc="268439631" symbol="kroki"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="28" lineNum="269" parent="globals/BiegapkaView" pc="268439634" symbol="kroki"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="28" lineNum="270" parent="globals/BiegapkaView" pc="268439646" symbol="kroki"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="28" lineNum="271" parent="globals/BiegapkaView" pc="268439663" symbol="kroki"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="28" lineNum="273" parent="globals/BiegapkaView" pc="268439672" symbol="kroki"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="28" lineNum="274" parent="globals/BiegapkaView" pc="268439680" symbol="kroki"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="28" lineNum="275" parent="globals/BiegapkaView" pc="268439689" symbol="kroki"/>
+        <entry filename="/home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc" id="28" lineNum="277" parent="globals/BiegapkaView" pc="268439720" symbol="kroki"/>
+    </pcToLineNum>
+    <symbolTable>
+        <entry id="8388639" module="true" symbol="Graphics"/>
+        <entry id="8388632" method="true" symbol="&lt;init&gt;"/>
+        <entry field="true" id="14" symbol="dniTyg"/>
+        <entry id="23" method="true" symbol="stanLeku"/>
+        <entry id="8389702" method="true" symbol="getHeartRateHistory"/>
+        <entry id="8" object="true" symbol="BiegapkaView"/>
+        <entry id="15" method="true" symbol="kroki"/>
+        <entry id="6" object="true" symbol="BiegapkaApp"/>
+        <entry id="8388924" module="true" symbol="Gregorian"/>
+        <entry field="true" id="8388611" module="true" symbol="Toybox"/>
+        <entry field="true" id="28" symbol="AppName"/>
+        <entry id="8388633" module="true" symbol="ActivityMonitor"/>
+        <entry id="4" module="true" symbol="globals/Rez/Strings"/>
+        <entry field="true" id="25" symbol="tlo"/>
+        <entry field="true" id="27" symbol="Tlo"/>
+        <entry id="8388631" module="true" symbol="Activity"/>
+        <entry id="8390147" object="true" symbol="ServiceDelegate"/>
+        <entry id="8388648" module="true" symbol="WatchUi"/>
+        <entry id="2" module="true" symbol="globals/Rez"/>
+        <entry id="8390148" method="true" symbol="onTemporalEvent"/>
+        <entry id="24" method="true" symbol="tetno"/>
+        <entry id="8389124" method="true" symbol="onUpdate"/>
+        <entry id="16" method="true" symbol="krotkaNazwa"/>
+        <entry id="13" method="true" symbol="daneStare"/>
+        <entry id="8388771" module="true" object="true" symbol="Drawables"/>
+        <entry id="17" method="true" symbol="liczba"/>
+        <entry id="8390169" method="true" symbol="getServiceDelegate"/>
+        <entry id="19" method="true" symbol="napis"/>
+        <entry id="22" method="true" symbol="rysujSlady"/>
+        <entry id="8388637" module="true" symbol="Communications"/>
+        <entry id="3" module="true" symbol="globals/Rez/Drawables"/>
+        <entry id="8390170" method="true" symbol="onBackgroundData"/>
+        <entry id="11" method="true" symbol="poOdpowiedzi"/>
+        <entry id="8389844" symbol="responseType"/>
+        <entry id="10" method="true" symbol="kodZegarka"/>
+        <entry id="8388786" method="true" symbol="method"/>
+        <entry id="8388644" module="true" symbol="System"/>
+        <entry id="8388645" module="true" symbol="Time"/>
+        <entry id="8388769" module="true" object="true" symbol="Rez"/>
+        <entry id="8388640" module="true" symbol="Lang"/>
+        <entry field="true" id="26" symbol="LauncherIcon"/>
+        <entry id="8388610" symbol="statics"/>
+        <entry id="9" module="true" symbol="Stale"/>
+        <entry id="5" module="true" symbol="globals/Stale"/>
+        <entry id="8389350" module="true" symbol="globals"/>
+        <entry id="18" method="true" symbol="maCyfre"/>
+        <entry id="8388770" module="true" object="true" symbol="Strings"/>
+        <entry id="8390146" module="true" symbol="Background"/>
+        <entry id="8389953" module="true" symbol="PersistedContent"/>
+        <entry id="8388702" method="true" symbol="initialize"/>
+        <entry id="8389279" method="true" symbol="onStart"/>
+        <entry id="21" method="true" symbol="rysujSerce"/>
+        <entry id="8388641" module="true" symbol="Math"/>
+        <entry id="8389280" method="true" symbol="getInitialView"/>
+        <entry id="8389281" method="true" symbol="onStop"/>
+        <entry id="7" object="true" symbol="BiegapkaService"/>
+        <entry id="20" method="true" symbol="rysujPierscien"/>
+        <entry id="12" method="true" symbol="zaplanujPobieranie"/>
+        <entry id="8388635" module="true" symbol="Application"/>
+    </symbolTable>
+    <localVars>
+        <entry endPc="268435561" name="id" stackId="1" startPc="268435483"/>
+        <entry endPc="268435561" name="s" stackId="2" startPc="268435483"/>
+        <entry arg="true" endPc="268435646" name="kodHttp" stackId="1" startPc="268435574"/>
+        <entry arg="true" endPc="268435646" name="dane" stackId="2" startPc="268435574"/>
+        <entry arg="true" endPc="268436082" name="dane" stackId="1" startPc="268435819"/>
+        <entry endPc="268436081" name="s" stackId="2" startPc="268435822"/>
+        <entry arg="true" endPc="268436140" name="sekundy" stackId="1" startPc="268436083"/>
+        <entry arg="true" endPc="268436605" name="dane" stackId="1" startPc="268436176"/>
+        <entry arg="true" endPc="268436605" name="info" stackId="2" startPc="268436176"/>
+        <entry arg="true" endPc="268436605" name="teraz" stackId="3" startPc="268436176"/>
+        <entry endPc="268436605" name="leki" stackId="4" startPc="268436179"/>
+        <entry endPc="268436605" name="dzis" stackId="5" startPc="268436179"/>
+        <entry endPc="268436605" name="min" stackId="6" startPc="268436179"/>
+        <entry endPc="268436605" name="nastepny" stackId="7" startPc="268436179"/>
+        <entry endPc="268436572" name="i" stackId="8" startPc="268436363"/>
+        <entry endPc="268436562" name="l" stackId="9" startPc="268436363"/>
+        <entry endPc="268436562" name="g" stackId="10" startPc="268436363"/>
+        <entry endPc="268436562" name="m" stackId="11" startPc="268436363"/>
+        <entry endPc="268436562" name="wziety" stackId="12" startPc="268436363"/>
+        <entry endPc="268436672" name="czas" stackId="1" startPc="268436609"/>
+        <entry arg="true" endPc="268436736" name="dc" stackId="1" startPc="268436673"/>
+        <entry arg="true" endPc="268436736" name="x" stackId="2" startPc="268436673"/>
+        <entry arg="true" endPc="268436736" name="y" stackId="3" startPc="268436673"/>
+        <entry arg="true" endPc="268436880" name="dc" stackId="1" startPc="268436737"/>
+        <entry arg="true" endPc="268436880" name="x" stackId="2" startPc="268436737"/>
+        <entry arg="true" endPc="268436880" name="y" stackId="3" startPc="268436737"/>
+        <entry arg="true" endPc="268436970" name="d" stackId="1" startPc="268436881"/>
+        <entry arg="true" endPc="268436970" name="klucz" stackId="2" startPc="268436881"/>
+        <entry endPc="268436970" name="v" stackId="3" startPc="268436884"/>
+        <entry endPc="268437101" name="ai" stackId="1" startPc="268436974"/>
+        <entry endPc="268437096" name="it" stackId="2" startPc="268437029"/>
+        <entry endPc="268437096" name="s" stackId="3" startPc="268437029"/>
+        <entry arg="true" endPc="268437336" name="nazwa" stackId="1" startPc="268437102"/>
+        <entry endPc="268437336" name="wynik" stackId="2" startPc="268437105"/>
+        <entry endPc="268437336" name="slowo" stackId="3" startPc="268437105"/>
+        <entry endPc="268437336" name="tekst" stackId="4" startPc="268437105"/>
+        <entry endPc="268437313" name="i" stackId="5" startPc="268437170"/>
+        <entry endPc="268437303" name="c" stackId="6" startPc="268437170"/>
+        <entry endPc="268437283" name="kandydat" stackId="7" startPc="268437231"/>
+        <entry arg="true" endPc="268437864" name="dc" stackId="1" startPc="268437337"/>
+        <entry arg="true" endPc="268437864" name="cx" stackId="2" startPc="268437337"/>
+        <entry arg="true" endPc="268437864" name="cy" stackId="3" startPc="268437337"/>
+        <entry arg="true" endPc="268437864" name="got" stackId="4" startPc="268437337"/>
+        <entry endPc="268437863" name="r" stackId="5" startPc="268437340"/>
+        <entry endPc="268437500" name="koniec" stackId="6" startPc="268437447"/>
+        <entry endPc="268437863" name="rm" stackId="7" startPc="268437340"/>
+        <entry endPc="268437863" name="i" stackId="8" startPc="268437522"/>
+        <entry endPc="268437853" name="kat" stackId="9" startPc="268437522"/>
+        <entry endPc="268437853" name="sn" stackId="10" startPc="268437522"/>
+        <entry endPc="268437853" name="cs" stackId="11" startPc="268437522"/>
+        <entry endPc="268437853" name="x" stackId="12" startPc="268437522"/>
+        <entry endPc="268437853" name="y" stackId="13" startPc="268437522"/>
+        <entry endPc="268437853" name="b" stackId="14" startPc="268437522"/>
+        <entry endPc="268437853" name="pts" stackId="15" startPc="268437522"/>
+        <entry endPc="268437853" name="rogi" stackId="16" startPc="268437522"/>
+        <entry endPc="268437785" name="k" stackId="17" startPc="268437697"/>
+        <entry endPc="268437775" name="px" stackId="18" startPc="268437697"/>
+        <entry endPc="268437775" name="py" stackId="19" startPc="268437697"/>
+        <entry endPc="268437853" name="prog" stackId="20" startPc="268437522"/>
+        <entry arg="true" endPc="268437937" name="s" stackId="1" startPc="268437865"/>
+        <entry endPc="268437935" name="i" stackId="2" startPc="268437884"/>
+        <entry endPc="268437925" name="c" stackId="3" startPc="268437884"/>
+        <entry arg="true" endPc="268438155" name="dc" stackId="1" startPc="268438003"/>
+        <entry arg="true" endPc="268438155" name="x" stackId="2" startPc="268438003"/>
+        <entry arg="true" endPc="268438155" name="y" stackId="3" startPc="268438003"/>
+        <entry arg="true" endPc="268438155" name="font" stackId="4" startPc="268438003"/>
+        <entry arg="true" endPc="268438155" name="txt" stackId="5" startPc="268438003"/>
+        <entry arg="true" endPc="268438155" name="kolor" stackId="6" startPc="268438003"/>
+        <entry arg="true" endPc="268438155" name="wyrown" stackId="7" startPc="268438003"/>
+        <entry arg="true" endPc="268438155" name="gr" stackId="8" startPc="268438003"/>
+        <entry endPc="268438154" name="just" stackId="9" startPc="268438006"/>
+        <entry endPc="268438120" name="ox" stackId="10" startPc="268438044"/>
+        <entry endPc="268438110" name="oy" stackId="11" startPc="268438058"/>
+        <entry arg="true" endPc="268439630" name="dc" stackId="1" startPc="268438156"/>
+        <entry endPc="268439629" name="w" stackId="2" startPc="268438159"/>
+        <entry endPc="268439629" name="h" stackId="3" startPc="268438159"/>
+        <entry endPc="268439629" name="cx" stackId="4" startPc="268438159"/>
+        <entry endPc="268439629" name="cy" stackId="5" startPc="268438159"/>
+        <entry endPc="268439629" name="surowe" stackId="6" startPc="268438159"/>
+        <entry endPc="268439629" name="dane" stackId="7" startPc="268438159"/>
+        <entry endPc="268439629" name="ok" stackId="8" startPc="268438159"/>
+        <entry endPc="268439629" name="teraz" stackId="9" startPc="268438159"/>
+        <entry endPc="268439629" name="info" stackId="10" startPc="268438159"/>
+        <entry endPc="268439629" name="gora" stackId="11" startPc="268438159"/>
+        <entry endPc="268438528" name="dni" stackId="12" startPc="268438416"/>
+        <entry endPc="268438528" name="nazwa" stackId="13" startPc="268438416"/>
+        <entry endPc="268439629" name="yDec" stackId="14" startPc="268438159"/>
+        <entry endPc="268438945" name="stan" stackId="15" startPc="268438590"/>
+        <entry endPc="268438945" name="tekst" stackId="16" startPc="268438590"/>
+        <entry endPc="268438945" name="zad" stackId="17" startPc="268438590"/>
+        <entry endPc="268438945" name="kolor" stackId="18" startPc="268438590"/>
+        <entry endPc="268438945" name="szer" stackId="19" startPc="268438590"/>
+        <entry endPc="268438945" name="xZnak" stackId="20" startPc="268438590"/>
+        <entry endPc="268439629" name="czas" stackId="21" startPc="268438159"/>
+        <entry endPc="268439629" name="bateria" stackId="22" startPc="268438159"/>
+        <entry endPc="268439629" name="dzien" stackId="23" startPc="268438159"/>
+        <entry endPc="268439629" name="data" stackId="24" startPc="268438159"/>
+        <entry endPc="268439629" name="yData" stackId="25" startPc="268438159"/>
+        <entry endPc="268439629" name="lek" stackId="26" startPc="268438159"/>
+        <entry endPc="268439629" name="szerD" stackId="27" startPc="268438159"/>
+        <entry endPc="268439629" name="szerL" stackId="28" startPc="268438159"/>
+        <entry endPc="268439629" name="x0" stackId="29" startPc="268438159"/>
+        <entry endPc="268439629" name="yRz" stackId="30" startPc="268438159"/>
+        <entry endPc="268439540" name="font" stackId="31" startPc="268439365"/>
+        <entry endPc="268439540" name="xHr" stackId="32" startPc="268439365"/>
+        <entry endPc="268439540" name="hr" stackId="33" startPc="268439365"/>
+        <entry endPc="268439540" name="xKr" stackId="34" startPc="268439365"/>
+        <entry endPc="268439540" name="tekstKr" stackId="35" startPc="268439365"/>
+        <entry endPc="268439540" name="szerKr" stackId="36" startPc="268439365"/>
+        <entry endPc="268439629" name="opis" stackId="37" startPc="268439544"/>
+        <entry endPc="268439727" name="am" stackId="1" startPc="268439634"/>
+        <entry endPc="268439727" name="k" stackId="2" startPc="268439634"/>
+    </localVars>
+    <deviceInfo deviceVersion="3d0fb192a2cf01699aefd0f384af3f527e5885bd" partNumber="006-B4024-00"/>
+    <annotations>
+        <annotationEntry annotation="initialized" class="Drawables" module="globals/Rez" symbol="LauncherIcon"/>
+        <annotationEntry annotation="background" class="BiegapkaApp" module="globals" symbol="initialize"/>
+        <annotationEntry annotation="initialized" class="Drawables" module="globals/Rez" symbol="Tlo"/>
+        <annotationEntry annotation="background" class="BiegapkaApp" module="globals" symbol="getInitialView"/>
+        <annotationEntry annotation="background" class="globals" module="" symbol="kodZegarka"/>
+        <annotationEntry annotation="background" class="BiegapkaService" module="globals" symbol="poOdpowiedzi"/>
+        <annotationEntry annotation="background" class="BiegapkaService" module="globals" symbol="onTemporalEvent"/>
+        <annotationEntry annotation="background" class="BiegapkaApp" module="globals" symbol="onStart"/>
+        <annotationEntry annotation="background" class="BiegapkaApp" module="globals" symbol="getServiceDelegate"/>
+        <annotationEntry annotation="initialized" class="Strings" module="globals/Rez" symbol="AppName"/>
+        <annotationEntry annotation="background" class="BiegapkaService" module="globals" symbol="initialize"/>
+        <annotationEntry annotation="background" class="Stale" module="globals" symbol="URL"/>
+        <annotationEntry annotation="background" class="BiegapkaApp" module="globals" symbol="onBackgroundData"/>
+        <annotationEntry annotation="background" class="BiegapkaApp" module="globals" symbol="zaplanujPobieranie"/>
+        <annotationEntry annotation="background" class="BiegapkaApp" module="globals" symbol="onStop"/>
+    </annotations>
+    <dataEntryOffsetMappings>
+        <dataEntry label="globals" offset="58" parentId="" symbolId="globals" type="module"/>
+        <dataEntry label="globals/BiegapkaService" offset="143" parentId="globals" symbolId="BiegapkaService" type="class"/>
+        <dataEntry label="globals/BiegapkaApp" offset="205" parentId="globals" symbolId="BiegapkaApp" type="class"/>
+        <dataEntry label="globals/Stale" offset="303" parentId="globals" symbolId="Stale" type="module"/>
+        <dataEntry label="globals/Rez" offset="540" parentId="globals" symbolId="Rez" type="module"/>
+        <dataEntry label="globals/BiegapkaView" offset="584" parentId="globals" symbolId="BiegapkaView" type="class"/>
+        <dataEntry label="globals/Rez/Drawables" offset="754" parentId="Rez" symbolId="Drawables" type="module"/>
+        <dataEntry label="globals/Rez/Strings" offset="798" parentId="Rez" symbolId="Strings" type="module"/>
+    </dataEntryOffsetMappings>
+    <functions>
+        <functionEntry accessMode="public" endPc="268435471" name="&lt;init&gt;" parent="BiegapkaService" startPc="268435460">
+            <documentation/>
+        </functionEntry>
+        <functionEntry accessMode="public" endPc="268435561" name="kodZegarka" startPc="268435472">
+            <documentation/>
+        </functionEntry>
+        <functionEntry accessMode="public" endPc="268435573" name="&lt;init&gt;" parent="BiegapkaApp" startPc="268435562">
+            <documentation/>
+        </functionEntry>
+        <functionEntry accessMode="public" name="&lt;init&gt;" parent="Stale">
+            <documentation/>
+        </functionEntry>
+        <functionEntry accessMode="public" endPc="268435646" name="poOdpowiedzi" parent="BiegapkaService" startPc="268435574">
+            <param id="kodHttp"/>
+            <param id="dane"/>
+            <documentation/>
+        </functionEntry>
+        <functionEntry accessMode="public" endPc="268435717" name="onTemporalEvent" parent="BiegapkaService" startPc="268435647">
+            <documentation/>
+        </functionEntry>
+        <functionEntry accessMode="public" endPc="268435732" name="initialize" parent="BiegapkaService" startPc="268435718">
+            <documentation/>
+        </functionEntry>
+        <functionEntry accessMode="public" endPc="268435735" name="onStart" parent="BiegapkaApp" startPc="268435733">
+            <param id="state"/>
+            <documentation/>
+        </functionEntry>
+        <functionEntry accessMode="public" endPc="268435763" name="getServiceDelegate" parent="BiegapkaApp" startPc="268435736">
+            <documentation/>
+        </functionEntry>
+        <functionEntry accessMode="public" endPc="268435803" name="getInitialView" parent="BiegapkaApp" startPc="268435764">
+            <documentation/>
+        </functionEntry>
+        <functionEntry accessMode="public" endPc="268435818" name="initialize" parent="BiegapkaApp" startPc="268435804">
+            <documentation/>
+        </functionEntry>
+        <functionEntry accessMode="public" endPc="268436082" name="onBackgroundData" parent="BiegapkaApp" startPc="268435819">
+            <param id="dane"/>
+            <documentation/>
+        </functionEntry>
+        <functionEntry accessMode="public" endPc="268436140" name="zaplanujPobieranie" parent="BiegapkaApp" startPc="268436083">
+            <param id="sekundy"/>
+            <documentation/>
+        </functionEntry>
+        <functionEntry accessMode="public" endPc="268436143" name="onStop" parent="BiegapkaApp" startPc="268436141">
+            <param id="state"/>
+            <documentation/>
+        </functionEntry>
+        <functionEntry accessMode="public" endPc="268436163" name="&lt;init&gt;" parent="Rez" startPc="268436144">
+            <documentation/>
+        </functionEntry>
+        <functionEntry accessMode="public" endPc="268436175" name="&lt;init&gt;" parent="BiegapkaView" startPc="268436164">
+            <documentation/>
+        </functionEntry>
+        <functionEntry accessMode="public" name="&lt;init&gt;" parent="Drawables">
+            <documentation/>
+        </functionEntry>
+        <functionEntry accessMode="public" name="&lt;init&gt;" parent="Strings">
+            <documentation/>
+        </functionEntry>
+        <functionEntry accessMode="public" endPc="268436605" name="stanLeku" parent="BiegapkaView" startPc="268436176">
+            <param id="dane"/>
+            <param id="info"/>
+            <param id="teraz"/>
+            <documentation/>
+        </functionEntry>
+        <functionEntry accessMode="public" endPc="268436672" name="daneStare" parent="BiegapkaView" startPc="268436606">
+            <documentation/>
+        </functionEntry>
+        <functionEntry accessMode="public" endPc="268436736" name="rysujSlady" parent="BiegapkaView" startPc="268436673">
+            <param id="dc"/>
+            <param id="x"/>
+            <param id="y"/>
+            <documentation/>
+        </functionEntry>
+        <functionEntry accessMode="public" endPc="268436880" name="rysujSerce" parent="BiegapkaView" startPc="268436737">
+            <param id="dc"/>
+            <param id="x"/>
+            <param id="y"/>
+            <documentation/>
+        </functionEntry>
+        <functionEntry accessMode="public" endPc="268436970" name="liczba" parent="BiegapkaView" startPc="268436881">
+            <param id="d"/>
+            <param id="klucz"/>
+            <documentation/>
+        </functionEntry>
+        <functionEntry accessMode="public" endPc="268437101" name="tetno" parent="BiegapkaView" startPc="268436971">
+            <documentation/>
+        </functionEntry>
+        <functionEntry accessMode="public" endPc="268437336" name="krotkaNazwa" parent="BiegapkaView" startPc="268437102">
+            <param id="nazwa"/>
+            <documentation/>
+        </functionEntry>
+        <functionEntry accessMode="public" endPc="268437864" name="rysujPierscien" parent="BiegapkaView" startPc="268437337">
+            <param id="dc"/>
+            <param id="cx"/>
+            <param id="cy"/>
+            <param id="got"/>
+            <documentation/>
+        </functionEntry>
+        <functionEntry accessMode="public" endPc="268437937" name="maCyfre" parent="BiegapkaView" startPc="268437865">
+            <param id="s"/>
+            <documentation/>
+        </functionEntry>
+        <functionEntry accessMode="public" endPc="268438002" name="initialize" parent="BiegapkaView" startPc="268437938">
+            <documentation/>
+        </functionEntry>
+        <functionEntry accessMode="public" endPc="268438155" name="napis" parent="BiegapkaView" startPc="268438003">
+            <param id="dc"/>
+            <param id="x"/>
+            <param id="y"/>
+            <param id="font"/>
+            <param id="txt"/>
+            <param id="kolor"/>
+            <param id="wyrown"/>
+            <param id="gr"/>
+            <documentation/>
+        </functionEntry>
+        <functionEntry accessMode="public" endPc="268439630" name="onUpdate" parent="BiegapkaView" startPc="268438156">
+            <param id="dc"/>
+            <documentation/>
+        </functionEntry>
+        <functionEntry accessMode="public" endPc="268439727" name="kroki" parent="BiegapkaView" startPc="268439631">
+            <documentation/>
+        </functionEntry>
+    </functions>
+</debugInfo>

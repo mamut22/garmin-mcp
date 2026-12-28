@@ -1,0 +1,86 @@
+== Instalacja connect-iq-sdk-manager
+lindell/connect-iq-sdk-manager-cli info checking GitHub for latest tag
+lindell/connect-iq-sdk-manager-cli info found version: 0.8.4 for v0.8.4/Linux/x86_64
+lindell/connect-iq-sdk-manager-cli info not allowed to install binary without higher privilege
+lindell/connect-iq-sdk-manager-cli info installed /usr/local/bin/connect-iq-sdk-manager
+CLI: /usr/local/bin/connect-iq-sdk-manager
+== Umowa licencyjna SDK
+hash: CC737BBBA104D7740D5BBCF27D0F6382
+== Logowanie do Garmina
+Successfully logged in
+== SDK
+time="2026-12-28T05:38:25Z" level=info msg="Setting 9.3.1 to be the current SDK"
+time="2026-12-28T05:38:25Z" level=info msg="SDK does not exist, downloading it"
+/home/runner/.Garmin/ConnectIQ/Sdks/connectiq-sdk-lin-9.3.1-2026-12-07-7ab200325/
+== Urzadzenia z manifestu
+time="2026-12-28T05:38:28Z" level=info msg="Downloading 1 devices"
+time="2026-12-28T05:38:28Z" level=info msg="Downloading device zip" device=fr955
+time="2026-12-28T05:38:28Z" level=info msg="Installing 48 fonts"
+time="2026-12-28T05:38:28Z" level=info msg="Downloading font zip" font=FNT_KOSUGI_REGULAR-94_JPN_16B
+time="2026-12-28T05:38:28Z" level=info msg="Downloading font zip" font=FNT_006B402400_CDPG_ROBOTO_15B
+time="2026-12-28T05:38:29Z" level=info msg="Downloading font zip" font=FNT_NOTO_SANS_SC_BOLD_94_CHN_16
+time="2026-12-28T05:38:29Z" level=info msg="Downloading font zip" font=FNT_006B402400_ROBOTO_BC_NUMBER_FONT_36
+time="2026-12-28T05:38:29Z" level=info msg="Downloading font zip" font=FNT_006B402400_ROBOTO_BC_NUMBER_FONT_30
+time="2026-12-28T05:38:29Z" level=info msg="Downloading font zip" font=Bionic_Bold
+time="2026-12-28T05:38:29Z" level=info msg="Downloading font zip" font=FNT_NANUM_GOTHIC_BOLD_KOR_31B
+time="2026-12-28T05:38:29Z" level=info msg="Downloading font zip" font=NotoNaskhArabic-Regular
+time="2026-12-28T05:38:29Z" level=info msg="Font is contains spaces and can't be downloaded" font="bitstreamVeraSans 16"
+time="2026-12-28T05:38:29Z" level=info msg="Downloading font zip" font=FNT_KOSUGI_REGULAR-94_JPN_23B
+time="2026-12-28T05:38:29Z" level=info msg="Downloading font zip" font=NanumGothic-ExtraBold
+time="2026-12-28T05:38:30Z" level=info msg="Downloading font zip" font=FNT_006B402400_ROBOTO_BC_NUMBER_FONT_42
+time="2026-12-28T05:38:30Z" level=info msg="Downloading font zip" font=FNT_006B402400_ROBOTO_BLACK_NUMBER_FONT_49
+time="2026-12-28T05:38:30Z" level=info msg="Downloading font zip" font=FNT_ROBOTO_CONDENSED_BOLD_37B
+time="2026-12-28T05:38:30Z" level=info msg="Downloading font zip" font=FNT_NANUM_GOTHIC_BOLD_KOR_26B
+time="2026-12-28T05:38:30Z" level=info msg="Font is contains spaces and can't be downloaded" font="bitstreamVeraSans 21"
+time="2026-12-28T05:38:30Z" level=info msg="Downloading font zip" font=Roboto-Black
+time="2026-12-28T05:38:30Z" level=info msg="Downloading font zip" font=FNT_ROBOTO_CONDENSED_BOLD_32B
+time="2026-12-28T05:38:30Z" level=info msg="Downloading font zip" font=NotoSansHebrew-Regular
+time="2026-12-28T05:38:30Z" level=info msg="Downloading font zip" font=NotoSansHebrew-Bold
+time="2026-12-28T05:38:30Z" level=info msg="Downloading font zip" font=FNT_ROBOTO_CONDENSED_BOLD_19B
+time="2026-12-28T05:38:30Z" level=info msg="Downloading font zip" font=RobotoCondensed-Regular
+time="2026-12-28T05:38:30Z" level=info msg="Downloading font zip" font=NotoSansArmenian-Regular
+time="2026-12-28T05:38:30Z" level=info msg="Downloading font zip" font=FNT_006B402400_CDPG_ROBOTO_18
+time="2026-12-28T05:38:30Z" level=info msg="Downloading font zip" font=FNT_KOSUGI_REGULAR-94_JPN_26B
+time="2026-12-28T05:38:31Z" level=info msg="Downloading font zip" font=FNT_KOSUGI_REGULAR-94_JPN_34B
+time="2026-12-28T05:38:31Z" level=info msg="Font is contains spaces and can't be downloaded" font="bitstreamVeraSans 27"
+time="2026-12-28T05:38:31Z" level=info msg="Downloading font zip" font=FNT_NOTO_SANS_SC_BOLD_94_CHN_23
+time="2026-12-28T05:38:31Z" level=info msg="Downloading font zip" font=FNT_NOTO_SANS_SC_BOLD_94_CHN_26
+time="2026-12-28T05:38:31Z" level=info msg="Downloading font zip" font=FNT_006B402400_ROBOTO_BC_NUMBER_FONT_25
+time="2026-12-28T05:38:31Z" level=info msg="Downloading font zip" font=RobotoCondensed-Bold
+time="2026-12-28T05:38:31Z" level=info msg="Downloading font zip" font=FNT_006B402400_CDPG_ROBOTO_20B
+time="2026-12-28T05:38:31Z" level=info msg="Downloading font zip" font=FNT_KOSUGI_REGULAR-94_JPN_31B
+time="2026-12-28T05:38:31Z" level=info msg="Downloading font zip" font=RobotoCondensed-RegularItalic
+time="2026-12-28T05:38:31Z" level=info msg="Downloading font zip" font=FNT_006B402400_ROBOTO_BLACK_NUMBER_FONT_57
+time="2026-12-28T05:38:31Z" level=info msg="Downloading font zip" font=FNT_NANUM_GOTHIC_BOLD_KOR_34B
+time="2026-12-28T05:38:32Z" level=info msg="Downloading font zip" font=FNT_NANUM_GOTHIC_BOLD_KOR_16B
+time="2026-12-28T05:38:32Z" level=info msg="Downloading font zip" font=NotoSansSC-Medium-2
+time="2026-12-28T05:38:32Z" level=info msg="Downloading font zip" font=FNT_006B402400_ROBOTO_BLACK_NUMBER_FONT_63
+time="2026-12-28T05:38:32Z" level=info msg="Downloading font zip" font=FNT_ROBOTO_CONDENSED_BOLD_40B
+time="2026-12-28T05:38:32Z" level=info msg="Downloading font zip" font=NotoNaskhArabic-Bold
+time="2026-12-28T05:38:32Z" level=info msg="Downloading font zip" font=FNT_NANUM_GOTHIC_BOLD_KOR_23B
+time="2026-12-28T05:38:32Z" level=info msg="Downloading font zip" font=Kosugi-Regular-2
+time="2026-12-28T05:38:32Z" level=info msg="Downloading font zip" font=FNT_ROBOTO_CONDENSED_BOLD_29B
+time="2026-12-28T05:38:33Z" level=info msg="Downloading font zip" font=NotoSansArmenian-Bold
+time="2026-12-28T05:38:33Z" level=info msg="Downloading font zip" font=FNT_NOTO_SANS_SC_BOLD_94_CHN_34
+time="2026-12-28T05:38:33Z" level=info msg="Downloading font zip" font=Pridi-SemiBold_Garmin
+time="2026-12-28T05:38:33Z" level=info msg="Downloading font zip" font=FNT_NOTO_SANS_SC_BOLD_94_CHN_31
+== Klucz dewelopera
+uzyty klucz z sekretu DEVELOPER_KEY_B64
+== Kompilacja
+WARNING: fr955: /home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc:110,8: Cannot determine if container access is using container type.
+WARNING: fr955: /home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc:116,8: Cannot determine if container access is using container type.
+WARNING: fr955: /home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc:120,12: Cannot determine if container access is using container type.
+WARNING: fr955: /home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc:223,8: Cannot determine if container access is using container type.
+WARNING: fr955: /home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc:228,8: Cannot determine if container access is using container type.
+WARNING: fr955: /home/runner/work/garmin-mcp/garmin-mcp/tarcza/source/BiegapkaView.mc:326,8: Cannot determine if container access is using container type.
+BUILD SUCCESSFUL
+total 208
+drwxr-xr-x  5 runner runner   4096 Dec 28 05:38 .
+drwxr-xr-x 11 runner runner   4096 Dec 28 05:38 ..
+-rw-r--r--  1 runner runner 113420 Dec 28 05:38 BIEGapka.prg
+-rw-r--r--  1 runner runner  68352 Dec 28 05:38 BIEGapka.prg.debug.xml
+-rw-r--r--  1 runner runner   6905 Dec 28 05:38 build.log
+drwxr-xr-x  4 runner runner   4096 Dec 28 05:38 gen
+drwxr-xr-x  2 runner runner   4096 Dec 28 05:38 internal-mir
+drwxr-xr-x  3 runner runner   4096 Dec 28 05:38 mir
+== GOTOWE
