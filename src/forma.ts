@@ -16,10 +16,11 @@
 // współrzędna zaokrąglona do 0,1°, a do OpenStreetMap prostokąt zaokrąglony na zewnątrz do 0,02°.
 
 import type { Env } from "./env";
-import { garminBajty } from "./garmin";
+import { garminBajty, garminGet } from "./garmin";
+import { poChorobie, type Dziennik } from "./dziennik";
 
 /** Zmiana wersji przelicza wszystkie biegi od nowa. */
-const WERSJA = 1;
+const WERSJA = 2;
 const PREFIKS = `forma:${WERSJA}:`;
 const CFG_KEY = "biegapka:forma:cfg";
 
@@ -29,9 +30,12 @@ const K_WIATR = 0.02;
 const MIN_OKIEN = 10; // 5 minut użytecznych odcinków
 export const UPAL_C = 25;
 export const WIATR_MS = 5;
+export const SNIEG_CM = 3;
+export const DESZCZ_MM = 10; // od tylu mm w 72 h pytamy o błoto
+export const MALO_SNU_H = 5;
 
 export interface Cfg { hrMax: number; hrSpocz: number }
-export interface Pogoda { temp: number; wilg: number; wiatr: number; skad: number }
+export interface Pogoda { temp: number; wilg: number; wiatr: number; skad: number; deszcz72: number | null; snieg: number | null }
 /** Wynik biegu. Mieści się w metadanych KV (do 1024 bajtów), bez współrzędnych. */
 export interface Wynik {
   d: string; // data
@@ -48,6 +52,10 @@ export interface Wynik {
   t?: number | null; // temperatura
   w?: number | null; // wiatr m/s
   m: 0 | 1; // 1 = mapa podłoża sprawdzona
+  r?: number | null; // opad z 72 h przed biegiem, mm
+  sn?: number | null; // śnieg na ziemi, cm
+  se?: number | null; // sen przed biegiem, h
+  st?: number | null; // stres dzień wcześniej (Garmin)
   e?: string; // błąd
 }
 
@@ -209,7 +217,7 @@ export function naPlazy(la: number, lo: number, plaze: Pierscien[], bufor: numbe
 
 /** Cały bieg → indeks, podejścia, udział piasku. Czyste obliczenia, bez sieci. */
 export function policzBieg(z: Zapis, cfg: Cfg, o: Dodatki): Omit<Wynik, "d" | "km" | "e"> {
-  const pusty = { tr: (o.teren ? 1 : 0) as 0 | 1, n: 0, x: null, ps: 0, po: 0, gn: 0, t: o.pogoda?.temp ?? null, w: o.pogoda?.wiatr ?? null, m: (o.plaze ? 1 : 0) as 0 | 1 };
+  const pusty = { tr: (o.teren ? 1 : 0) as 0 | 1, n: 0, x: null, ps: 0, po: 0, gn: 0, t: o.pogoda?.temp ?? null, w: o.pogoda?.wiatr ?? null, r: o.pogoda?.deszcz72 ?? null, sn: o.pogoda?.snieg ?? null, m: (o.plaze ? 1 : 0) as 0 | 1 };
   if (z.n < 300) return pusty;
   // siatka co 1 s
   const N = Math.min(Math.round(z.t[z.n - 1] - z.t[0]) + 1, 16 * 3600);
@@ -336,15 +344,18 @@ export async function pogoda(lat: number, lon: number, czasS: number): Promise<P
     const d = new Date(czasS * 1000), dzien = d.toISOString().slice(0, 10);
     const u = new URL("https://historical-forecast-api.open-meteo.com/v1/forecast");
     for (const [k, v] of Object.entries({
-      latitude: lat.toFixed(1), longitude: lon.toFixed(1), start_date: dzien, end_date: dzien,
-      hourly: "temperature_2m,relative_humidity_2m,wind_speed_10m,wind_direction_10m", wind_speed_unit: "ms", timezone: "GMT",
+      latitude: lat.toFixed(1), longitude: lon.toFixed(1), start_date: new Date((czasS - 3 * 86400) * 1000).toISOString().slice(0, 10), end_date: dzien,
+      hourly: "temperature_2m,relative_humidity_2m,wind_speed_10m,wind_direction_10m,precipitation,snow_depth", wind_speed_unit: "ms", timezone: "GMT",
     })) u.searchParams.set(k, v);
     const r = await fetch(u, { signal: AbortSignal.timeout(8000) });
     if (!r.ok) return null;
     const h = ((await r.json()) as J)?.hourly;
-    const i = Math.min(23, d.getUTCHours() + (d.getUTCMinutes() >= 30 ? 1 : 0));
+    const i = 72 + Math.min(23, d.getUTCHours() + (d.getUTCMinutes() >= 30 ? 1 : 0)); // trzy doby wcześniej + godzina biegu
     const w = { temp: h?.temperature_2m?.[i], wilg: h?.relative_humidity_2m?.[i], wiatr: h?.wind_speed_10m?.[i], skad: h?.wind_direction_10m?.[i] };
-    return Object.values(w).every((x) => typeof x === "number") ? (w as Pogoda) : null;
+    if (!Object.values(w).every((x) => typeof x === "number")) return null;
+    const op = (h?.precipitation ?? []).slice(i - 72, i).filter((x: unknown) => typeof x === "number") as number[];
+    const sn = h?.snow_depth?.[i];
+    return { ...(w as Pogoda), deszcz72: op.length >= 60 ? Math.round(op.reduce((a, b) => a + b, 0) * 10) / 10 : null, snieg: typeof sn === "number" ? Math.round(sn * 100) : null };
   } catch {
     return null;
   }
@@ -428,6 +439,17 @@ export async function czytajWyniki(env: Env): Promise<Map<string, Wynik>> {
   return m;
 }
 
+/** Sen z nocy przed biegiem i stres z poprzedniego dnia, z Garmina. Brak danych nie blokuje wyniku. */
+async function senIStres(env: Env, data: string): Promise<{ se: number | null; st: number | null }> {
+  const wczoraj = new Date(Date.parse(`${data}T12:00:00Z`) - 864e5).toISOString().slice(0, 10);
+  const [s, d] = await Promise.all([
+    garminGet(env, "/sleep-service/sleep/dailySleepSummariesByDate", { startDate: data, endDate: data }).catch(() => null),
+    garminGet(env, `/usersummary-service/stats/stress/daily/${wczoraj}/${wczoraj}`).catch(() => null),
+  ]);
+  const sek = Number((s as J)?.[0]?.sleepTimeSeconds), stres = Number((d as J)?.[0]?.values?.overallStressLevel ?? (d as J)?.[0]?.overallStressLevel);
+  return { se: sek > 0 ? Math.round(sek / 360) / 10 : null, st: stres > 0 ? stres : null };
+}
+
 export interface BiegDoLiczenia { id: string; data: string; teren: boolean; km: number }
 
 /** Pobiera plik biegu, liczy i zapisuje. Błąd też jest zapisywany (na dobę), żeby kolejka nie stanęła. */
@@ -452,7 +474,7 @@ export async function przelicz(env: Env, b: BiegDoLiczenia, cfg: Cfg, masa: numb
     const [pog, pl] = maGps
       ? await Promise.all([pogoda(sLa / ile, sLo / ile, (z.t[0] + z.t[z.n - 1]) / 2), plaze(env, laMin, loMin, laMax, loMax)])
       : [null, null];
-    const w: Wynik = { d: b.data, km: b.km, ...policzBieg(z, cfg, { teren: b.teren, masa, wzrostCm, pogoda: pog, plaze: pl, odniesienie }) };
+    const w: Wynik = { d: b.data, km: b.km, ...(await senIStres(env, b.data)), ...policzBieg(z, cfg, { teren: b.teren, masa, wzrostCm, pogoda: pog, plaze: pl, odniesienie }) };
     // bez mapy wynik jest tymczasowy: po dobie policzy się jeszcze raz
     await env.OAUTH_KV.put(PREFIKS + b.id, "1", { metadata: w, ...(maGps && !pl ? { expirationTtl: 86400 } : {}) });
     return w;
@@ -463,8 +485,12 @@ export async function przelicz(env: Env, b: BiegDoLiczenia, cfg: Cfg, masa: numb
 
 // ---------- trend ----------
 
-export function waga(w: Wynik): number {
-  return (w.ps >= 30 ? 0.5 : 1) * ((w.t ?? 0) >= UPAL_C ? 0.5 : 1) * ((w.w ?? 0) >= WIATR_MS ? 0.7 : 1);
+/** Waga biegu w trendzie: im więcej zakłóceń, tym mniejsza; w chorobie i do 7 dni po niej zero. */
+export function waga(w: Wynik, id?: string, dz?: Dziennik): number {
+  if (dz && poChorobie(dz, w.d)) return 0;
+  const bl = id && dz ? dz.bloto[id] ?? 0 : 0;
+  return (w.ps >= 30 ? 0.5 : 1) * ((w.t ?? 0) >= UPAL_C ? 0.5 : 1) * ((w.w ?? 0) >= WIATR_MS ? 0.7 : 1)
+    * (w.tr && (w.sn ?? 0) >= SNIEG_CM ? 0.5 : 1) * (bl === 2 ? 0.5 : bl === 1 ? 0.8 : 1) * ((w.se ?? 9) < MALO_SNU_H ? 0.7 : 1);
 }
 export function medianaWazona(xs: [number, number][]): number | null {
   if (!xs.length) return null;
@@ -479,14 +505,46 @@ export function medianaWazona(xs: [number, number][]): number | null {
 }
 export interface PunktTrendu { d: string; x: number; tr: number }
 /** Trend: mediana ważona z 5 ostatnich biegów tego samego rodzaju (szosa albo teren). */
-export function trend(wyniki: Wynik[], teren: boolean): PunktTrendu[] {
-  const l = wyniki.filter((w) => w.x != null && !!w.tr === teren).sort((a, b) => a.d.localeCompare(b.d));
-  return l.map((w, i) => ({ d: w.d, x: w.x!, tr: Math.round(10 * medianaWazona(l.slice(Math.max(0, i - 4), i + 1).map((q) => [q.x!, waga(q)]))!) / 10 }));
+export function trend(wyniki: Map<string, Wynik>, teren: boolean, dz?: Dziennik): PunktTrendu[] {
+  const l = [...wyniki].filter(([id, w]) => w.x != null && !!w.tr === teren && waga(w, id, dz) > 0).sort((a, b) => a[1].d.localeCompare(b[1].d));
+  return l.map(([, w], i) => ({ d: w.d, x: w.x!, tr: Math.round(10 * medianaWazona(l.slice(Math.max(0, i - 4), i + 1).map(([id, q]) => [q.x!, waga(q, id, dz)]))!) / 10 }));
+}
+
+export interface Wplyw { nazwa: string; n: number; r: number; naJednostke: number; pewny: boolean }
+/**
+ * Czy dany czynnik w ogóle przesuwa indeks tego biegacza? Porównuje odchylenie biegu od mediany
+ * podobnych biegów z ±30 dni. „Pewny” dopiero od 20 biegów i gdy efekt zostaje po usunięciu
+ * dwóch najbardziej skrajnych biegów: pojedyncze dni potrafią udawać zależność.
+ */
+export function wplywy(wyniki: Map<string, Wynik>, dz: Dziennik): Wplyw[] {
+  const l = [...wyniki].filter(([, w]) => w.x != null && !poChorobie(dz, w.d));
+  const odch = l.flatMap(([id, w]) => {
+    const t = Date.parse(w.d), s = l.filter(([j, q]) => j !== id && q.tr === w.tr && Math.abs(Date.parse(q.d) - t) <= 30 * 864e5).map(([, q]) => q.x!);
+    return s.length >= 2 ? [{ y: w.x! - mediana(s)!, w }] : [];
+  });
+  const licz = (p: [number, number][]) => {
+    const n = p.length, mx = p.reduce((a, q) => a + q[0], 0) / n, my = p.reduce((a, q) => a + q[1], 0) / n;
+    let xy = 0, xx = 0, yy = 0;
+    for (const [x, y] of p) { xy += (x - mx) * (y - my); xx += (x - mx) ** 2; yy += (y - my) ** 2; }
+    return xx && yy ? { r: xy / Math.sqrt(xx * yy), b: xy / xx } : null;
+  };
+  const istotne = (r: number, n: number) => Math.abs(r) * Math.sqrt((n - 2) / Math.max(1e-9, 1 - r * r)) > 2.8; // ok. p < 0,01, bo sprawdzamy kilka czynników
+  const cechy: [string, (w: Wynik) => number | null | undefined][] = [
+    ["Sen (na godzinę)", (w) => w.se], ["Stres dzień wcześniej (na 10 pkt)", (w) => (w.st == null ? null : w.st / 10)],
+    ["Temperatura (na 10°C)", (w) => (w.t == null ? null : w.t / 10)], ["Kawa (na filiżankę)", (w) => dz.dni[w.d]?.kawa],
+  ];
+  return cechy.flatMap(([nazwa, f]) => {
+    const p = odch.flatMap(({ y, w }): [number, number][] => { const x = f(w); return x == null ? [] : [[x, y]]; });
+    const c = p.length >= 8 ? licz(p) : null;
+    if (!c) return [{ nazwa, n: p.length, r: 0, naJednostke: 0, pewny: false }];
+    const bez = licz([...p].sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).slice(2));
+    return [{ nazwa, n: p.length, r: Math.round(c.r * 100) / 100, naJednostke: Math.round(c.b * 10) / 10, pewny: p.length >= 20 && istotne(c.r, p.length) && !!bez && bez.r * c.r > 0 && istotne(bez.r, p.length - 2) }];
+  });
 }
 /** Przelicznik piasku wynikający z danych: szosa podzielona przez surowy indeks z plaży. */
-export function piasekZDanych(wyniki: Wynik[]): { wsp: number; ile: number } | null {
+export function piasekZDanych(wyniki: Map<string, Wynik>): { wsp: number; ile: number } | null {
   const sz = trend(wyniki, false), xs: number[] = [];
-  for (const w of wyniki) {
+  for (const w of wyniki.values()) {
     if (w.px == null) continue;
     const p = sz.filter((q) => q.d <= w.d).pop() ?? sz[0];
     if (p) xs.push((p.tr - 3.5) / (w.px - 3.5));
@@ -504,14 +562,15 @@ export async function wyczysc(env: Env): Promise<void> {
 export const OPIS_METODY = "Indeks formy to szacunek w punktach, nie pomiar VO2max i nie wartość porównywalna z Garminem ani z innymi osobami. Znaczenie ma zmiana trendu: pojedynczy bieg waha się o ok. 2–4 pkt. Szosa i teren mają osobne trendy.";
 
 /** Zwięzłe dane dla trenera i narzędzia MCP (bez współrzędnych). */
-export function podsumowanieFormy(m: Map<string, Wynik>, cfg: Cfg | null) {
+export function podsumowanieFormy(m: Map<string, Wynik>, cfg: Cfg | null, dz: Dziennik) {
   const w = [...m.values()].filter((x) => !x.e).sort((a, b) => a.d.localeCompare(b.d));
   return {
     opis: OPIS_METODY,
     tetnoMaksIPrzyjeteSpoczynkowe: cfg,
-    trendSzosa: trend(w, false).slice(-12).map((p) => ({ data: p.d, bieg: p.x, trend: p.tr })),
-    trendTeren: trend(w, true).slice(-12).map((p) => ({ data: p.d, bieg: p.x, trend: p.tr })),
+    trendSzosa: trend(m, false, dz).slice(-12).map((p) => ({ data: p.d, bieg: p.x, trend: p.tr })),
+    trendTeren: trend(m, true, dz).slice(-12).map((p) => ({ data: p.d, bieg: p.x, trend: p.tr })),
     podejscia: w.filter((x) => x.g != null).slice(-8).map((x) => ({ data: x.d, metrowWGoreNaGodzine: x.g, minutPomiaru: x.gn / 2, wiarygodne: x.gn >= 40 })),
-    przelicznikPiasku: { uzywany: WSP.piasek, zDanych: piasekZDanych(w) },
+    przelicznikPiasku: { uzywany: WSP.piasek, zDanych: piasekZDanych(m) },
+    czynniki: wplywy(m, dz),
   };
 }

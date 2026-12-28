@@ -12,6 +12,7 @@ import * as Z from "./zdrowko";
 import * as ZG from "./zegarek";
 import { odpowiedz as zapiszOdpowiedz } from "./trener";
 import * as F from "./forma";
+import * as D from "./dziennik";
 
 const SESSION_COOKIE = "__Host-biegapka_sesja";
 const SESSION_TTL_S = 30 * 24 * 3600;
@@ -686,13 +687,16 @@ function line(rows: { d: string; v: number | null }[], opt: { pas?: [number, num
 // ---------- panel ----------
 
 /** Wspólne pobranie i przeliczenie dla stron z danymi Garmina; przy błędzie gotowa strona z komunikatem. */
-async function dane(env: Env): Promise<{ u: Ustawienia; dzis: string; d: Awaited<ReturnType<typeof pobierz>>; w: ReturnType<typeof policz> } | Response> {
+async function dane(env: Env): Promise<{ u: Ustawienia; dzis: string; d: Awaited<ReturnType<typeof pobierz>>; w: ReturnType<typeof policz>; chory: string | null } | Response> {
   const u = await readSettings(env);
   if (!u.bieg || !u.dataStartu) return redirect("/ustawienia");
   const dzis = dzisW(u.strefa);
   try {
     const d = await pobierz(env, dzis);
-    return { u, dzis, d, w: policz(u, dzis, d) };
+    const w = policz(u, dzis, d);
+    const chory = D.powodChoroby(await D.czytaj(env), dzis);
+    if (chory) w.powody.unshift(chory);
+    return { u, dzis, d, w, chory };
   } catch (err) {
     const msg = err instanceof GarminError ? err.message : String((err as Error)?.message ?? err);
     const klucz = err instanceof GarminError && (err.status === 401 || err.status === 403 || /token|key/i.test(msg));
@@ -784,7 +788,7 @@ ${u.wagaPokaz ? await kafelWagi(env, u, dzis) : ""}
   <div class="sub" style="display:flex;flex-wrap:wrap;gap:6px 16px"><span><b style="color:var(--ink)">${u.dystansKm}</b> km</span><span><b style="color:var(--ink)">${u.przewyzszenieM}</b> m</span>${u.limitH ? `<span><b style="color:var(--ink)">${liczba(u.limitH, u.limitH % 1 ? 1 : 0)}</b> h limit</span>` : ""}${obow.length ? `<span>sprzęt <b style="color:var(--ink)">${obow.filter((x) => spak.has(x)).length}/${obow.length}</b></span>` : ""}</div>
 </a>
 
-<nav class="linki" style="padding:6px 4px"><a href="/ustawienia">Ustawienia</a><a href="/trening">Odśwież</a></nav>`;
+<nav class="linki" style="padding:6px 4px">${u.formaPokaz ? '<a href="/dziennik">Dziennik</a>' : ""}<a href="/ustawienia">Ustawienia</a><a href="/trening">Odśwież</a></nav>`;
   return strona(env, "BIEGapka · trening", { nad: nadDzis(dzis, w.faza), tytul: "Trening wg planu", wstecz: true }, tresc);
 }
 
@@ -804,7 +808,7 @@ async function panel(env: Env, ctx?: ExecutionContext): Promise<Response> {
 </a>
 ${await kafelZdrowka(env, u, dzis, d.aktywnosci)}
 ${await kafelTrenera(env)}
-<nav class="linki" style="padding:6px 4px"><a href="/ustawienia">Ustawienia</a><a href="/panel">Odśwież</a><a href="/wyloguj">Wyloguj</a></nav>`;
+<nav class="linki" style="padding:6px 4px">${u.formaPokaz ? '<a href="/dziennik">Dziennik</a>' : ""}<a href="/ustawienia">Ustawienia</a><a href="/panel">Odśwież</a><a href="/wyloguj">Wyloguj</a></nav>`;
   const data = u.dataStartu ? u.dataStartu.split("-").reverse().slice(0, 2).join(".") : "";
   const maKm = u.dystansKm && new RegExp(`\\b${u.dystansKm}\\s*km`, "i").test(u.bieg); // „Dziki Groń 65 km” ma już dystans w nazwie
   const bieg = [u.bieg, data, u.dystansKm && !maKm ? `${u.dystansKm} km` : "", u.przewyzszenieM ? `${u.przewyzszenieM} m` : ""].filter(Boolean).join(" · ");
@@ -815,13 +819,14 @@ ${await kafelTrenera(env)}
 async function dzisStrona(env: Env, ctx?: ExecutionContext): Promise<Response> {
   const r = await dane(env);
   if (r instanceof Response) return r;
-  const { d, w, dzis } = r;
+  const { d, w, dzis, chory } = r;
   const { zad } = await zadanieDzis(env, dzis, d, w, ctx);
   const ost = w.ost, przed = d.noce[d.noce.length - 2];
   const slaba = (n?: Noc) => !!n && (n.senH < 6 || (n.ocena != null && n.ocena < 60));
   const k = (nazwa: string, wartosc: string, prog: string, zle: boolean | null) =>
     `<div><div class="co"><b>${esc(nazwa)}</b><span>${esc(prog)}</span></div><span class="hr"${zle ? ' style="color:var(--bad)"' : ""}>${esc(wartosc)}</span><span class="mono" style="width:28px;text-align:right;font-size:17px;${zle ? "color:var(--bad)" : zle === false ? "color:var(--ok)" : ""}">${zle == null ? "–" : zle ? "✕" : "✓"}</span></div>`;
   const kryteria = [
+    chory ? k("Choroba", "tak", chory, true) : "",
     k("Tętno spoczynkowe", w.rd ? `${w.rd.rhr}` : "—", w.prog != null ? `odpoczynek od ${w.prog} bpm${r.u.rhrProg == null ? " (Twoja średnia + 5)" : ""}` : "brak progu", w.rd && w.prog != null ? (w.rd.rhr as number) >= w.prog : null),
     k("Sen ostatniej nocy", ost ? `${liczba(ost.senH)} h` : "—", "odpoczynek poniżej 6 h", ost ? ost.senH < 6 : null),
     k("Ocena snu", ost?.ocena != null ? `${ost.ocena}` : "—", "odpoczynek poniżej 60", ost?.ocena != null ? ost.ocena < 60 : null),
@@ -831,7 +836,9 @@ async function dzisStrona(env: Env, ctx?: ExecutionContext): Promise<Response> {
   const hrvZle = w.hd && w.hd.od != null && w.hd.hrv != null ? w.hd.hrv < w.hd.od : null;
   const dzisBb = d.dni.filter((x) => x.bb != null).pop();
   const odp = w.powody.length > 0;
-  const co = odp
+  const co = chory
+    ? `<li>Bez treningu, dopóki trwa choroba. Odpoczywaj, pij i śpij.</li><li>Gorączka, ból w klatce piersiowej, kołatanie serca, duszność lub omdlenie: skontaktuj się z lekarzem.</li><li>Powrót do biegania stopniowo. Przy chorobie serca ustal go z lekarzem.</li><li>Gdy wyzdrowiejesz, zakończ chorobę w <a href="/dziennik">Dzienniku</a>.</li>`
+    : odp
     ? `<li>Zamiast treningu spacer 30–45 minut w spokojnym tempie albo rozciąganie i mobilność.</li><li>Bez długiego i górskiego treningu dzisiaj.</li><li>Wcześniej do łóżka${potrzeba ? `: Garmin szacuje, że dziś potrzebujesz ok. ${hm(potrzeba)} snu` : ""}.</li>${slaba(ost) && slaba(przed) ? "<li>Dwie słabe noce z rzędu: zmniejsz obciążenie całego tygodnia.</li>" : ""}`
     : `<li>Trening według planu.</li>${w.limit ? `<li>Pilnuj limitu ${w.limit}: gdy na podejściu tętno się do niego zbliża, przejdź do marszu.</li>` : ""}<li>Spokojny koniec: bez przyspieszania na ostatnich kilometrach.</li>`;
   const tresc = `
@@ -978,7 +985,7 @@ async function formaLicz(request: Request, env: Env): Promise<Response> {
     const wzrost = Number(profil?.height) >= 120 && Number(profil?.height) <= 230 ? Number(profil.height) : 175;
     let masa = Number(profil?.weight) > 1000 ? Number(profil.weight) / 1000 : Number(profil?.weight) || 75;
     if (u.wagaPokaz) masa = (await wszystkiePomiary(env, plus(b.data, -60), plus(b.data, 14))).sort((p, q) => Math.abs(dniMiedzy(p.data, b.data)) - Math.abs(dniMiedzy(q.data, b.data)))[0]?.kg ?? masa;
-    const odn = F.trend([...wyniki.values()], false).filter((p) => p.d <= b.data).pop()?.tr ?? null;
+    const odn = F.trend(wyniki, false).filter((p) => p.d <= b.data).pop()?.tr ?? null;
     await F.przelicz(env, b, cfg, masa, wzrost, odn);
     po.push(b.id);
   } else if (b) return redirect("/forma?brak=1");
@@ -986,8 +993,8 @@ async function formaLicz(request: Request, env: Env): Promise<Response> {
 }
 
 async function kafelFormy(env: Env): Promise<string> {
-  const w = [...(await F.czytajWyniki(env)).values()];
-  const s = F.trend(w, false).pop(), t = F.trend(w, true).pop(), g = w.filter((x) => x.g != null).sort((a, b) => a.d.localeCompare(b.d)).pop();
+  const [m, dz] = await Promise.all([F.czytajWyniki(env), D.czytaj(env)]);
+  const s = F.trend(m, false, dz).pop(), t = F.trend(m, true, dz).pop(), g = [...m.values()].filter((x) => x.g != null).sort((a, b) => a.d.localeCompare(b.d)).pop();
   return `<a class="card" href="/forma" style="flex-direction:row;justify-content:space-between;align-items:center;gap:12px">
   <span style="display:flex;flex-direction:column;gap:2px"><span class="mono">Indeks formy</span><span class="sub">${t ? `teren ${liczba(t.tr)}` : "teren: brak danych"}${g ? ` · podejścia ${g.g} m/h` : ""}</span></span>
   <span class="duzy" style="font-size:34px">${s ? `${liczba(s.tr)}<small>szosa</small>` : "policz →"}</span>
@@ -1008,8 +1015,9 @@ async function formaStrona(request: Request, env: Env): Promise<Response> {
   if (brakTetna) info = "Garmin nie podał tętna maksymalnego albo spoczynkowego, więc nie da się liczyć. Ustaw strefy tętna w Garmin Connect i odśwież stronę.";
   const cfg = await F.czytajCfg(env);
   const token = await csrfFor(request);
+  const dz = await D.czytaj(env);
   const w = [...wyniki.values()].sort((a, b) => a.d.localeCompare(b.d));
-  const sz = F.trend(w, false), te = F.trend(w, true), podej = w.filter((x) => x.g != null);
+  const sz = F.trend(wyniki, false, dz), te = F.trend(wyniki, true, dz), podej = w.filter((x) => x.g != null);
   const zmiana = (l: F.PunktTrendu[]) => {
     const o = l[l.length - 1];
     const s = o && l.filter((p) => p.d <= plus(o.d, -42)).pop();
@@ -1017,14 +1025,21 @@ async function formaStrona(request: Request, env: Env): Promise<Response> {
   };
   const karta = (nazwa: string, l: F.PunktTrendu[]) => { const o = l[l.length - 1]; return `<section class="card"><span class="mono">${nazwa}</span><span class="duzy">${o ? liczba(o.tr) : "—"}<small>pkt</small></span><span class="sub">${o ? zmiana(l) : "brak danych"}</span></section>`; };
   const wykres = (l: F.PunktTrendu[], opis: string) => l.length >= 2 ? line(l.slice(-20).map((p) => ({ d: p.d, v: p.tr })), { aria: opis, jedn: "pkt" }) : '<p class="sub">Wykres pojawi się po dwóch biegach.</p>';
-  const uwagi = (x: F.Wynik) => [
+  const uwagi = (x: F.Wynik, id: string) => [
+    D.poChorobie(dz, x.d) === "chory" ? "w chorobie, poza trendem" : D.poChorobie(dz, x.d) === "po" ? "tuż po chorobie, poza trendem" : "",
+    x.tr && (x.sn ?? 0) >= F.SNIEG_CM ? `śnieg ok. ${x.sn} cm` : "", dz.bloto[id] === 2 ? "dużo błota" : dz.bloto[id] === 1 ? "trochę błota" : "",
+    (x.se ?? 9) < F.MALO_SNU_H ? `sen ${liczba(x.se!)} h` : "", dz.dni[x.d]?.lek ? `lek: ${dz.dni[x.d].lek}` : "",
     x.ps >= 5 ? `piasek ${x.ps}%` : "", x.po ? `pominięto ${x.po / 2} min sypkiego piasku` : "", (x.t ?? 0) >= F.UPAL_C ? `upał ${Math.round(x.t!)}°C` : "",
     (x.w ?? 0) >= F.WIATR_MS ? `wiatr ${Math.round(x.w!)} m/s` : "", x.dr != null && x.dr <= -5 ? `spadek w 2. połowie ${liczba(Math.abs(x.dr))}%` : "",
     x.x == null && !x.e ? "za mało równych odcinków" : "", x.e ? `błąd: ${x.e}` : "", !x.m && !x.e && x.tr ? "bez mapy podłoża" : "",
   ].filter(Boolean).join(" · ");
-  const lista = [...w].reverse().slice(0, 25).map((x) => `<div><div class="co"><b>${x.tr ? "Teren" : "Szosa"} · ${liczba(x.km)} km</b><span>${esc([dm(x.d), uwagi(x)].filter(Boolean).join(" · "))}</span></div><span class="hr">${x.x != null ? liczba(x.x) : "—"}</span></div>`).join("");
-  const pias = F.piasekZDanych(w);
+  const lista = [...wyniki].sort((a, b) => b[1].d.localeCompare(a[1].d)).slice(0, 25).map(([id, x]) => `<div><div class="co"><b>${x.tr ? "Teren" : "Szosa"} · ${liczba(x.km)} km</b><span>${esc([dm(x.d), uwagi(x, id)].filter(Boolean).join(" · "))}</span></div><span class="hr">${x.x != null ? liczba(x.x) : "—"}</span></div>`).join("");
+  const oBloto = [...wyniki].filter(([id, x]) => x.tr && !x.e && dz.bloto[id] == null && (x.r ?? 0) >= F.DESZCZ_MM && (x.sn ?? 0) < F.SNIEG_CM && (x.t ?? 0) > 0 && x.d >= plus(dzis, -30)).sort((a, b) => b[1].d.localeCompare(a[1].d))[0];
+  const pytanieBloto = oBloto ? `<form method="post" action="/dziennik" class="card"><input type="hidden" name="csrf" value="${token}"><input type="hidden" name="blotoId" value="${esc(oBloto[0])}"><span class="mono">Bieg w terenie ${dm(oBloto[1].d)}</span><p>Przez 3 dni przed biegiem spadło ok. ${liczba(oBloto[1].r!, 0)} mm deszczu. Było błoto?</p><div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px"><button class="tog" name="bloto" value="0" style="justify-content:center">Nie</button><button class="tog" name="bloto" value="1" style="justify-content:center">Trochę</button><button class="tog" name="bloto" value="2" style="justify-content:center">Dużo</button></div></form>` : "";
+  const czynniki = F.wplywy(wyniki, dz).map((c) => `<div><div class="co"><b>${esc(c.nazwa)}</b><span>${c.n < 20 ? `za mało danych: ${c.n} z 20 biegów` : c.pewny ? `wyraźny związek w ${c.n} biegach` : `brak pewnego związku w ${c.n} biegach`}</span></div><span class="hr">${c.n >= 20 && c.pewny ? plusMinus(c.naJednostke) : "—"}</span></div>`).join("");
+  const pias = F.piasekZDanych(wyniki);
   const tresc = `${info ? `<p class="note">${esc(info)}</p>` : ""}${czeka && !info ? `<p class="note"><b>Liczę biegi: zostało ${czeka}.</b> Strona odświeża się sama, po jednym biegu. Możesz ją zamknąć i wrócić później.</p>` : ""}
+${pytanieBloto}
 <div class="kafle">${karta("Szosa", sz)}${karta("Teren", te)}</div>
 <section class="card"><span class="mono">Trend na szosie</span>${wykres(sz, "Trend indeksu formy na szosie")}</section>
 <section class="card"><span class="mono">Trend w terenie</span>${wykres(te, "Trend indeksu formy w terenie")}</section>
@@ -1032,13 +1047,16 @@ async function formaStrona(request: Request, env: Env): Promise<Response> {
   <div class="lista">${[...podej].reverse().slice(0, 10).map((x) => `<div><div class="co"><b>${x.g} m/h</b><span>${dm(x.d)} · ${liczba(x.gn / 2, 0)} min pomiaru${x.gn < 40 ? " · wstępny, za krótki" : ""}</span></div></div>`).join("") || '<p class="sub">Brak podejść o nachyleniu od 10%, trwających razem co najmniej 5 minut.</p>'}</div>
   <p class="sub">Przeliczone na to samo tętno${cfg ? ` (${Math.round(cfg.hrSpocz + 0.63 * (cfg.hrMax - cfg.hrSpocz))} bpm)` : ""}. Wiarygodne od 20 minut podejścia.${u.limitHr ? ` Nie przyspieszaj dla wyniku: limit ${u.limitHr} obowiązuje zawsze.` : ""}</p>
 </section>
+<section class="card"><span class="mono">Co przesuwa Twój indeks</span><div class="lista">${czynniki}</div><p class="sub">Czynnik dostanie przelicznik dopiero, gdy związek będzie wyraźny na Twoich danych. Kawę, leki i chorobę wpiszesz w <a href="/dziennik">Dzienniku</a>.</p></section>
 <section class="card"><div style="display:flex;justify-content:space-between"><span class="mono">Bieg</span><span class="mono">indeks</span></div><div class="lista">${lista || '<p class="sub">Jeszcze nic nie policzono.</p>'}</div></section>
 <section class="card"><details><summary>Jak to liczymy i czego to nie mówi</summary><ul>
   <li>${esc(F.OPIS_METODY)}</li>
   <li>Liczą się 30-sekundowe odcinki po pierwszych 10 minutach${cfg ? `, przy tętnie ${Math.round(cfg.hrSpocz + 0.59 * (cfg.hrMax - cfg.hrSpocz))}–${Math.round(cfg.hrSpocz + 0.71 * (cfg.hrMax - cfg.hrSpocz))}` : ""}, bez postojów i skoków czujnika. Trend to mediana z 5 biegów.</li>
   <li>Poprawki: podbiegi i marsz (Minetti 2002), zbiegi według tętna (Strava 2017), wysokość n.p.m. (Wehrlin i Hallén 2006), wiatr z kierunkiem biegu (ostrożnie, badania się różnią), podłoże.</li>
   <li>Podłoże: szosa 1,00, teren ${liczba(F.WSP.las, 2)}, piasek ${liczba(F.WSP.piasek, 2)}. Wartości wstępne, wyliczone z kilku biegów.${pias ? ` Z Twoich ${pias.ile} biegów po plaży wychodzi teraz ${liczba(pias.wsp, 2)}.` : ""}</li>
-  <li>Bez poprawki: upał, odwodnienie, sen, kofeina, choroba, leki i zmęczenie. Upał, silny wiatr i piasek zmniejszają wagę biegu w trendzie.</li>
+  <li>Mniejsza waga w trendzie, bez przelicznika: upał, silny wiatr, piasek, śnieg, błoto i sen poniżej 5 h. Biegi w chorobie i do 7 dni po niej nie wchodzą do trendu.</li>
+  <li>Kawa: w metaanalizie kofeina nie zmieniała tętna ani zużycia tlenu przy spokojnym wysiłku (Glaister i Gissane 2018), więc tylko ją zapisujemy.</li>
+  <li>Bez poprawki: odwodnienie, leki i zmęczenie.</li>
   <li>Tętno z nadgarstka bywa błędne. Pasek piersiowy da pewniejszy wynik.</li>
   ${cfg ? `<li>Przyjęte tętno: maksymalne ${cfg.hrMax} (z Garmina), spoczynkowe ${cfg.hrSpocz}. Są stałe, żeby biegi dało się porównywać.</li>` : ""}
 </ul></details>
@@ -1048,6 +1066,55 @@ async function formaStrona(request: Request, env: Env): Promise<Response> {
   if (czeka && !info) res.headers.set("Refresh", `1; url=/forma/licz${po.length ? `?po=${po.join(",")}` : ""}`);
   else if (po.some((x) => !wyniki.has(x))) res.headers.set("Refresh", `20; url=/forma?po=${po.join(",")}`);
   return res;
+}
+
+// ---------- dziennik: kawa, leki doraźne, choroba ----------
+
+async function dziennikStrona(request: Request, env: Env, info = ""): Promise<Response> {
+  const u = await readSettings(env), dzis = dzisW(u.strefa), dz = await D.czytaj(env), token = await csrfFor(request);
+  const q = new URL(request.url).searchParams.get("d") ?? "";
+  const data = /^\d{4}-\d{2}-\d{2}$/.test(q) && q <= dzis && q >= plus(dzis, -60) ? q : dzis;
+  const dzien = dz.dni[data] ?? {}, ch = D.trwa(dz), po = !ch && D.poChorobie(dz, dzis) === "po";
+  const ukryte = `<input type="hidden" name="csrf" value="${token}">`;
+  const dni = Array.from({ length: 14 }, (_, i) => plus(dzis, -i));
+  const tresc = `${info ? `<p class="note">${esc(info)}</p>` : ""}
+<form method="post" action="/dziennik" class="card">${ukryte}<input type="hidden" name="data" value="${data}">
+  <span class="mono">${data === dzis ? "Dziś" : dm(data)}</span>
+  <label>Kawy (filiżanki)<input name="kawa" inputmode="numeric" value="${dzien.kawa ?? ""}" placeholder="np. 2; zero też się liczy"></label>
+  <label>Lek wzięty doraźnie (nazwa)<input name="lek" maxlength="60" value="${esc(dzien.lek ?? "")}" placeholder="np. przeciwbólowy"></label>
+  <button type="submit" name="co" value="dzien">Zapisz</button>
+  <p class="sub">Stałe leki odhaczasz w <a href="/zdrowko">Zdrówku</a>. Niektóre leki zmieniają tętno albo ciśnienie: zapytaj lekarza lub farmaceutę, czy możesz przy nich trenować.</p>
+</form>
+<form method="post" action="/dziennik" class="card">${ukryte}
+  <span class="mono">${ch ? '<span class="kropka"></span>' : ""}Choroba</span>
+  ${ch ? `<p><b>${esc(ch.opis || "zgłoszona")}</b>, od ${dm(ch.od)}. BIEGapka pokazuje odpoczynek, dopóki tego nie zakończysz.</p><button type="submit" name="co" value="zdrowy">Koniec choroby</button>`
+    : `<label>Co Ci dolega?<input name="opis" maxlength="120" placeholder="np. katar i ból gardła, bez gorączki"></label><button type="submit" name="co" value="chory">Zgłoś chorobę</button>${po ? '<p class="note">Jesteś tuż po chorobie. Zacznij od marszu albo krótkiego, bardzo spokojnego biegu i obserwuj tętno.</p>' : ""}`}
+  <p class="sub">Przy gorączce, bólu w klatce piersiowej, kołataniu serca, duszności lub omdleniu nie trenuj i skontaktuj się z lekarzem. Przy chorobie serca powrót po infekcji też ustal z lekarzem.</p>
+</form>
+<section class="card"><span class="mono">Ostatnie 14 dni</span><div class="lista">${dni.map((x) => { const v = dz.dni[x], c = D.poChorobie(dz, x) === "chory"; return `<div><div class="co"><b>${dm(x)}</b><span>${esc([v?.kawa != null ? `kawy: ${v.kawa}` : "", v?.lek ? `lek: ${v.lek}` : "", c ? "choroba" : ""].filter(Boolean).join(" · ") || "brak wpisu")}</span></div><a href="/dziennik?d=${x}">zmień</a></div>`; }).join("")}</div></section>
+<p class="sub" style="padding:0 4px">Sen i stres BIEGapka bierze sama z Garmina, deszcz i śnieg z pogody. Wpisy z dziennika widzi też trener.</p>`;
+  return strona(env, "BIEGapka · dziennik", { nad: "Kawa · leki · choroba", tytul: "Dziennik", wstecz: "/trening" }, tresc);
+}
+
+async function zapiszDziennik(request: Request, env: Env): Promise<Response> {
+  const f = await request.formData();
+  if (String(f.get("csrf") ?? "") !== (await csrfFor(request))) return html("Błąd", '<p>Formularz wygasł. <a href="/dziennik">Spróbuj ponownie</a>.</p>', 400);
+  const dzis = dzisW((await readSettings(env)).strefa), co = f.get("co");
+  const id = text(f.get("blotoId"), 20), bl = Number(f.get("bloto"));
+  if (/^\d{1,20}$/.test(id)) {
+    if ([0, 1, 2].includes(bl) && f.get("bloto") != null) await D.zmien(env, (d) => { d.bloto[id] = bl as D.Bloto; });
+    return redirect("/forma");
+  }
+  if (co === "chory") await D.zmien(env, (d) => { if (!D.trwa(d)) d.choroby.push({ od: dzis, opis: text(f.get("opis"), 120) }); });
+  else if (co === "zdrowy") await D.zmien(env, (d) => { const c = D.trwa(d); if (c) c.do = dzis; });
+  else {
+    const data = text(f.get("data"), 10), surowa = String(f.get("kawa") ?? "").trim(), kawa = num(surowa, 0, 20);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(data) || data > dzis || data < plus(dzis, -60)) return dziennikStrona(request, env, "Wybierz dzień z ostatnich 60 dni.");
+    if (surowa && kawa == null) return dziennikStrona(request, env, "Podaj liczbę filiżanek od 0 do 20.");
+    const lek = text(f.get("lek"), 60);
+    await D.zmien(env, (d) => { if (kawa == null && !lek) delete d.dni[data]; else d.dni[data] = { ...(kawa != null ? { kawa } : {}), ...(lek ? { lek } : {}) }; });
+  }
+  return redirect("/dziennik");
 }
 
 // ---------- zdrówko: suplementy i ciśnienie ----------
@@ -1414,6 +1481,8 @@ async function kontekstTrenera(env: Env, zPlanem = true): Promise<string> {
   try {
     const d = await pobierz(env, dzis);
     const w = policz(u, dzis, d);
+    const chory = D.powodChoroby(await D.czytaj(env), dzis);
+    if (chory) w.powody.unshift(chory);
     l.push(`Faza planu: ${w.faza}, dni do startu: ${w.dniDo ?? "—"}. Gotowość do startu ${w.gotowosc}% (${w.skladowe.map((k) => `${k.nazwa} ${k.proc}%: ${k.opis}`).join("; ")}).`);
     l.push(`Decyzja panelu na dziś: ${w.powody.length ? `odpoczynek (${w.powody.join("; ")})` : "trening według planu"}.`);
     if (zPlanem) {
@@ -1435,7 +1504,8 @@ async function kontekstTrenera(env: Env, zPlanem = true): Promise<string> {
     const s = statyWagi(await wszystkiePomiary(env, plus(dzis, -89), dzis), dzis);
     l.push(`Waga: ostatnia ${s.ost ? `${s.ost.kg} kg (${s.ost.data})` : "brak"}, średnia 7 dni ${s.sr7 != null ? r1(s.sr7) : "-"} kg, zmiana w 4 tygodnie ${s.zmiana != null ? r1(s.zmiana) : "-"} kg, cel ${u.wagaCel ?? "-"} kg.`);
   } else l.push("Waga: wyłączona przez biegacza, nie komentuj wagi.");
-  if (u.formaPokaz) l.push(`Indeks formy BIEGapki: ${JSON.stringify(F.podsumowanieFormy(await F.czytajWyniki(env), await F.czytajCfg(env)))}`);
+  if (u.formaPokaz) l.push(`Indeks formy BIEGapki: ${JSON.stringify(F.podsumowanieFormy(await F.czytajWyniki(env), await F.czytajCfg(env), await D.czytaj(env)))}`);
+  l.push(`Dziennik biegacza z 14 dni (choroby, kawa, leki doraźne): ${JSON.stringify(D.podsumowanie(await D.czytaj(env), plus(dzis, -13)))}`);
   if (u.zdrowkoPokaz) {
     const pz = Z.podsumowanie(await Z.czytaj(env), u, dzis, null, plus(dzis, -13), plus(dzis, -29));
     l.push(`Zdrówko (suplementy i ciśnienie domowe, norma <135/85): ${JSON.stringify(pz)}`);
@@ -1715,7 +1785,7 @@ export async function webHandler(request: Request, env: Env, ctx?: ExecutionCont
   if (pathname === "/logowanie" && (m === "GET" || m === "POST")) return login(request, env);
   if (pathname === "/wyloguj" && m === "GET") return logout(request, env);
   if (pathname === "/api/tarcza" && m === "GET") return apiTarcza(request, env, ctx);
-  if (!["/panel", "/trening", "/dzis", "/trener", "/regeneracja", "/treningi", "/waga", "/zdrowko", "/tlo", "/ustawienia", "/ustawienia/gpx", "/ustawienia/zdjecie", "/bieg", "/bieg/lista", "/ustawienia/zegarek", "/trening/plan", "/forma", "/forma/licz", "/start"].includes(pathname)) return null;
+  if (!["/panel", "/trening", "/dzis", "/trener", "/regeneracja", "/treningi", "/waga", "/zdrowko", "/tlo", "/ustawienia", "/ustawienia/gpx", "/ustawienia/zdjecie", "/bieg", "/bieg/lista", "/ustawienia/zegarek", "/trening/plan", "/forma", "/forma/licz", "/dziennik", "/start"].includes(pathname)) return null;
   if (pathname === "/start") return start();
   if (!(await sessionLogin(request, env))) return redirect("/start");
   if (pathname === "/panel" && m === "GET") return panel(env, ctx);
@@ -1726,6 +1796,8 @@ export async function webHandler(request: Request, env: Env, ctx?: ExecutionCont
   if (pathname === "/trener" && m === "GET") return trenerStrona(request, env, new URL(request.url).searchParams.get("wyslano") ? (env.ANTHROPIC_API_KEY ? "Wysłano. Trener pisze odpowiedź, strona odświeży się sama." : "Wysłano. Trener odpowie w ciągu godziny.") : "");
   if (pathname === "/trener" && m === "POST") return wyslijDoTrenera(request, env, ctx);
   if (pathname === "/treningi" && m === "GET") return treningi(env);
+  if (pathname === "/dziennik" && m === "GET") return dziennikStrona(request, env);
+  if (pathname === "/dziennik" && m === "POST") return zapiszDziennik(request, env);
   if (pathname === "/forma" && m === "GET") return formaStrona(request, env);
   if (pathname === "/forma/licz" && (m === "GET" || m === "POST")) return formaLicz(request, env);
   if (pathname === "/waga" && m === "GET") return wagaStrona(request, env);

@@ -10,6 +10,7 @@ import { wszystkiePomiary } from "./waga";
 import * as Z from "./zdrowko";
 import { PLAN_KEY } from "./plan";
 import * as F from "./forma";
+import * as D from "./dziennik";
 
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD");
 const range = {
@@ -187,7 +188,7 @@ function buildServer(env: Env): McpServer {
     },
     (async () => {
       const ust = await env.OAUTH_KV.get<{ formaPokaz?: boolean }>("biegapka:ustawienia", "json");
-      const dane = ust?.formaPokaz ? F.podsumowanieFormy(await F.czytajWyniki(env), await F.czytajCfg(env)) : "wyłączony przez biegacza";
+      const dane = ust?.formaPokaz ? F.podsumowanieFormy(await F.czytajWyniki(env), await F.czytajCfg(env), await D.czytaj(env)) : "wyłączony przez biegacza";
       return { content: [{ type: "text" as const, text: JSON.stringify(dane, null, 1) }] };
     }) as never,
   );

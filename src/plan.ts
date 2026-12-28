@@ -81,7 +81,7 @@ export function zadanie(plan: Plan, dzis: string, zrobione: string[], powodyOdpo
     return { stan: "zrobione", krotko: "ODPOCZNIJ DZIKU", nazwa: "Zrobione. Odpocznij, Dziku", powod: `Dziś w Garminie: ${zrobione.join(", ")}.`, zPlanu };
   }
   if (dzien.typ === "odpoczynek") {
-    return { stan: "odpoczynek", krotko: "ODPOCZYNEK", nazwa: "Odpoczynek", powod: "Dzień odpoczynku w planie.", zPlanu };
+    return { stan: "odpoczynek", krotko: "ODPOCZYNEK", nazwa: "Odpoczynek", powod: `Dzień odpoczynku w planie.${powodyOdpoczynku.length ? ` Do tego: ${powodyOdpoczynku.join("; ")}.` : ""}`, zPlanu };
   }
   if (powodyOdpoczynku.length) {
     return { stan: "odpoczynek", krotko: "ODPOCZYNEK", nazwa: "Odpoczynek", powod: `${powodyOdpoczynku.join("; ")}. W planie było: ${dzien.nazwa}.`, zPlanu };
