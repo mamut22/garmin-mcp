@@ -103,7 +103,7 @@ class BiegapkaView extends WatchUi.WatchFace {
         // 3. Godzina
         // Zawsze format 24-godzinny (18:22, nie 06:22), niezależnie od ustawień zegarka.
         var czas = teraz.hour.format("%02d") + ":" + teraz.min.format("%02d");
-        napis(dc, cx, (h * 0.455).toNumber(), Graphics.FONT_NUMBER_HOT, czas, TEKST, Graphics.TEXT_JUSTIFY_CENTER, 2);
+        napis(dc, cx, (h * 0.455).toNumber(), Graphics.FONT_NUMBER_HOT, czas, TEKST, Graphics.TEXT_JUSTIFY_CENTER, 1);
 
         // 4. Data, bateria i lek
         var bateria = System.getSystemStats().battery.toNumber();
@@ -148,10 +148,10 @@ class BiegapkaView extends WatchUi.WatchFace {
         }
     }
 
-    // Napis z białą obwódką: czytelny także na ciemnym logo w tle.
+    // Napis z szarą obwódką: czytelny na logo, bez „wygryzania” białych dziur w tle.
     function napis(dc, x, y, font, txt, kolor, wyrown, gr) {
         var just = wyrown | Graphics.TEXT_JUSTIFY_VCENTER;
-        dc.setColor(TLO, Graphics.COLOR_TRANSPARENT);
+        dc.setColor(TOR, Graphics.COLOR_TRANSPARENT);
         for (var ox = -gr; ox <= gr; ox += gr) {
             for (var oy = -gr; oy <= gr; oy += gr) {
                 if (ox != 0 || oy != 0) {
