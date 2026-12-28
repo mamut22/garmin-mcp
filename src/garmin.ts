@@ -79,3 +79,18 @@ export async function garminGet(env: Env, path: string, query: Query = {}): Prom
   const text = await res.text();
   return text ? JSON.parse(text) : null;
 }
+
+/** Pobiera plik binarny (np. oryginalny zapis aktywności jako ZIP). */
+export async function garminBajty(env: Env, path: string): Promise<Uint8Array> {
+  const proba = async (swiezy: boolean) =>
+    fetch(BASE_URL + path, { headers: { Accept: "application/zip, application/x-zip-compressed, application/octet-stream", Authorization: `Bearer ${await bearerToken(env, swiezy)}` } });
+  let res = await proba(false);
+  if (res.status === 401) res = await proba(true);
+  for (const czekaj of [800, 2000]) {
+    if (![429, 502, 503, 504].includes(res.status)) break;
+    await new Promise((r) => setTimeout(r, czekaj));
+    res = await proba(false);
+  }
+  if (!res.ok) throw new GarminError(res.status, `Garmin API ${res.status} dla pliku aktywności`);
+  return new Uint8Array(await res.arrayBuffer());
+}

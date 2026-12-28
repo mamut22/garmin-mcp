@@ -11,6 +11,7 @@ import * as P from "./plan";
 import * as Z from "./zdrowko";
 import * as ZG from "./zegarek";
 import { odpowiedz as zapiszOdpowiedz } from "./trener";
+import * as F from "./forma";
 
 const SESSION_COOKIE = "__Host-biegapka_sesja";
 const SESSION_TTL_S = 30 * 24 * 3600;
@@ -283,6 +284,7 @@ interface Ustawienia {
   suplementyTxt: string; // „Nazwa; codziennie | trening | pon, śr, sob” w liniach
   cisnienieDni: number[]; // 0 = nd … 6 = sob
   cisnieniePory: "rano" | "wieczor" | "oba";
+  formaPokaz: boolean; // własny indeks formy (szosa, teren, podejścia)
 }
 
 const DOMYSLNE: Ustawienia = {
@@ -291,6 +293,7 @@ const DOMYSLNE: Ustawienia = {
   linkStrony: "", linkRegulamin: "", godzinaStartu: "", limitH: null, punktyTxt: "", obowiazkoweTxt: "", zalecaneTxt: "", miejsce: "", zdjecie: "",
   zasady: "", wagaPokaz: false, wagaCel: null,
   zdrowkoPokaz: false, lekiTxt: "", suplementyTxt: "", cisnienieDni: [], cisnieniePory: "oba",
+  formaPokaz: false,
 };
 const ZDJECIE_KEY = "biegapka:zdjecie";
 const PROFIL_KEY = "biegapka:profil";
@@ -391,6 +394,10 @@ ${saved ? '<p class="note">Zapisano. <a href="/panel">Przejdź do panelu</a></p>
     <label>Cel (kg), opcjonalnie<input name="wagaCel" inputmode="decimal" value="${v(u.wagaCel)}"></label>
     <p class="sub">Pomiary z wagi Garmin albo wpisane w Garmin Connect pojawiają się same. Możesz też wpisywać wagę tutaj: <a href="/waga">Waga</a>.</p>
   </details>
+  <details${u.formaPokaz ? " open" : ""}><summary>Indeks formy</summary>
+    <label style="flex-direction:row;align-items:center;gap:10px"><input type="checkbox" name="formaPokaz" value="1"${u.formaPokaz ? " checked" : ""}>Włącz indeks formy (szosa, teren i podejścia, liczony z plików biegów)</label>
+    <p class="sub">Do pogody (Open-Meteo) i mapy plaż (OpenStreetMap) wysyłana jest tylko zaokrąglona okolica biegu, bez śladu GPS. Wyniki: <a href="/forma">Forma</a>.</p>
+  </details>
   <details${u.zdrowkoPokaz ? " open" : ""}><summary>Zdrówko: suplementy i ciśnienie</summary>
     <label style="flex-direction:row;align-items:center;gap:10px"><input type="checkbox" name="zdrowkoPokaz" value="1"${u.zdrowkoPokaz ? " checked" : ""}>Włącz Zdrówko (stan na ekranie głównym, przypomnienia, dane dla trenera)</label>
     <label>Leki: jeden w linii, „Nazwa; godziny; do data”. Data końca jest opcjonalna.<textarea name="lekiTxt" rows="3" maxlength="1000" placeholder="Lek przeciwzapalny; 10:00, 22:00; do 2026-12-31">${esc(u.lekiTxt)}</textarea></label>
@@ -477,6 +484,7 @@ async function saveSettings(request: Request, env: Env): Promise<Response> {
     zasady: text(f.get("zasady"), 4000),
     wagaPokaz: f.get("wagaPokaz") === "1",
     wagaCel: num(f.get("wagaCel"), 30, 250),
+    formaPokaz: f.get("formaPokaz") === "1",
     zdrowkoPokaz: f.get("zdrowkoPokaz") === "1",
     suplementyTxt: text(f.get("suplementyTxt"), 1500),
     lekiTxt: text(f.get("lekiTxt"), 1000),
@@ -766,6 +774,7 @@ ${kartaPlanu(plan, dzis, d.aktywnosci, token, !!env.ANTHROPIC_API_KEY)}
 
 ${w.limit ? `<a class="card" href="/treningi" style="flex-direction:row;justify-content:space-between;align-items:center"><span style="display:flex;flex-direction:column;gap:2px"><span class="mono">Limit tętna ${w.limit} · 28 dni</span><span>najwyżej ${maxHr} bpm</span></span><span class="duzy" style="font-size:34px${w.przekroczenia.length ? ";color:var(--bad)" : ""}">${w.przekroczenia.length}×</span></a>` : `<a class="card" href="/treningi"><span class="mono">Treningi · 28 dni</span><span>${d.aktywnosci.length} aktywności</span></a>`}
 
+${u.formaPokaz ? await kafelFormy(env) : ""}
 ${u.wagaPokaz ? await kafelWagi(env, u, dzis) : ""}
 
 <a class="card" href="/bieg">
@@ -906,6 +915,139 @@ async function zapiszWage(request: Request, env: Env): Promise<Response> {
   if (kg == null) return wagaStrona(request, env, "Podaj wagę w kilogramach, np. 88,4.");
   await dodajReczny(env, data, kg);
   return redirect("/waga");
+}
+
+// ---------- indeks formy ----------
+
+const FORMA_DNI = 210;
+
+/** Biegi z ostatnich 7 miesięcy, które można policzyć: co najmniej 3 km i 20 minut. */
+async function biegiDoFormy(env: Env, dzis: string): Promise<F.BiegDoLiczenia[]> {
+  const out: F.BiegDoLiczenia[] = [];
+  for (let start = 0; start < 300; start += 100) {
+    const r = await garminGet(env, "/activitylist-service/activities/search/activities", { startDate: plus(dzis, -FORMA_DNI), endDate: dzis, start, limit: 100 });
+    const l: J[] = Array.isArray(r) ? r : (r as J)?.activities ?? [];
+    for (const a of l) {
+      const typ = a.activityType?.typeKey;
+      if (!["running", "trail_running", "track_running"].includes(typ) || !(a.distance >= 3000) || !(a.duration >= 1200) || !/^\d+$/.test(String(a.activityId))) continue;
+      out.push({ id: String(a.activityId), data: String(a.startTimeLocal ?? "").slice(0, 10), teren: typ === "trail_running", km: Math.round(a.distance / 100) / 10 });
+    }
+    if (l.length < 100) break;
+  }
+  return out;
+}
+
+/** Tętno maks. z Garmina i spoczynkowe (mediana z 28 dni), zapamiętane przy pierwszym liczeniu. */
+async function cfgFormy(env: Env, dzis: string): Promise<F.Cfg | null> {
+  const jest = await F.czytajCfg(env);
+  if (jest) return jest;
+  const [strefy, dni] = await Promise.all([
+    garminGet(env, "/biometric-service/heartRateZones/v2"),
+    garminGet(env, "/usersummary-service/v2/dailysummaries", { startDate: plus(dzis, -27), endDate: dzis }),
+  ]);
+  const st: J[] = Array.isArray(strefy) ? strefy : [];
+  const hrMax = Number((st.find((x) => x.sport === "RUNNING") ?? st.find((x) => x.sport === "DEFAULT") ?? st[0])?.maxHeartRateUsed);
+  const rhr = F.mediana(((dni as J)?.data ?? []).map((x: J) => Number(x.heartRate?.restingValue)).filter((x: number) => x > 25 && x < 110));
+  if (!(hrMax >= 130 && hrMax <= 230) || rhr == null) return null;
+  const c = { hrMax, hrSpocz: Math.round(rhr) };
+  await F.zapiszCfg(env, c);
+  return c;
+}
+
+/** Biegi policzone przed chwilą: lista kluczy w KV pokazuje nowy wynik z opóźnieniem do minuty. */
+const swiezoPoliczone = (request: Request) => (new URL(request.url).searchParams.get("po") ?? "").split(",").filter((x) => /^\d{1,20}$/.test(x)).slice(-60);
+
+/** Jeden bieg na jedno wejście: darmowy plan Cloudflare daje mało czasu procesora na żądanie. */
+async function formaLicz(request: Request, env: Env): Promise<Response> {
+  const u = await readSettings(env);
+  if (!u.formaPokaz) return redirect("/forma");
+  if (request.method === "POST") {
+    const f = await request.formData();
+    if (String(f.get("csrf") ?? "") !== (await csrfFor(request))) return redirect("/forma");
+    await F.wyczysc(env);
+    return redirect("/forma");
+  }
+  const dzis = dzisW(u.strefa);
+  const [biegi, wyniki] = await Promise.all([biegiDoFormy(env, dzis), F.czytajWyniki(env)]);
+  // od najstarszego: każdy bieg na piasku ma już wtedy poziom odniesienia z szosy
+  const po = swiezoPoliczone(request);
+  const b = biegi.filter((x) => !wyniki.has(x.id) && !po.includes(x.id)).sort((a, c) => a.data.localeCompare(c.data))[0];
+  const cfg = b ? await cfgFormy(env, dzis) : null;
+  if (b && cfg) {
+    const profil = ((await garminGet(env, "/userprofile-service/userprofile/settings").catch(() => null)) as J)?.userData;
+    const wzrost = Number(profil?.height) >= 120 && Number(profil?.height) <= 230 ? Number(profil.height) : 175;
+    let masa = Number(profil?.weight) > 1000 ? Number(profil.weight) / 1000 : Number(profil?.weight) || 75;
+    if (u.wagaPokaz) masa = (await wszystkiePomiary(env, plus(b.data, -60), plus(b.data, 14))).sort((p, q) => Math.abs(dniMiedzy(p.data, b.data)) - Math.abs(dniMiedzy(q.data, b.data)))[0]?.kg ?? masa;
+    const odn = F.trend([...wyniki.values()], false).filter((p) => p.d <= b.data).pop()?.tr ?? null;
+    await F.przelicz(env, b, cfg, masa, wzrost, odn);
+    po.push(b.id);
+  } else if (b) return redirect("/forma?brak=1");
+  return redirect(`/forma${po.length ? `?po=${po.join(",")}` : ""}`);
+}
+
+async function kafelFormy(env: Env): Promise<string> {
+  const w = [...(await F.czytajWyniki(env)).values()];
+  const s = F.trend(w, false).pop(), t = F.trend(w, true).pop(), g = w.filter((x) => x.g != null).sort((a, b) => a.d.localeCompare(b.d)).pop();
+  return `<a class="card" href="/forma" style="flex-direction:row;justify-content:space-between;align-items:center;gap:12px">
+  <span style="display:flex;flex-direction:column;gap:2px"><span class="mono">Indeks formy</span><span class="sub">${t ? `teren ${liczba(t.tr)}` : "teren: brak danych"}${g ? ` · podejścia ${g.g} m/h` : ""}</span></span>
+  <span class="duzy" style="font-size:34px">${s ? `${liczba(s.tr)}<small>szosa</small>` : "policz →"}</span>
+</a>`;
+}
+
+async function formaStrona(request: Request, env: Env): Promise<Response> {
+  const u = await readSettings(env);
+  const glowka = { nad: "Szosa · teren · podejścia", tytul: "Forma", wstecz: "/trening" };
+  if (!u.formaPokaz) return strona(env, "BIEGapka · forma", glowka, '<section class="card"><p>Indeks formy jest wyłączony. Włączysz go w <a href="/ustawienia">Ustawieniach</a>, w sekcji „Indeks formy”.</p></section>');
+  const dzis = dzisW(u.strefa);
+  const wyniki = await F.czytajWyniki(env);
+  let biegi: F.BiegDoLiczenia[] = [], info = "";
+  try { biegi = await biegiDoFormy(env, dzis); } catch { info = "Garmin chwilowo nie odpowiada, pokazuję zapisane wyniki."; }
+  const po = swiezoPoliczone(request);
+  const czeka = biegi.filter((b) => !wyniki.has(b.id) && !po.includes(b.id)).length;
+  const brakTetna = new URL(request.url).searchParams.get("brak") === "1";
+  if (brakTetna) info = "Garmin nie podał tętna maksymalnego albo spoczynkowego, więc nie da się liczyć. Ustaw strefy tętna w Garmin Connect i odśwież stronę.";
+  const cfg = await F.czytajCfg(env);
+  const token = await csrfFor(request);
+  const w = [...wyniki.values()].sort((a, b) => a.d.localeCompare(b.d));
+  const sz = F.trend(w, false), te = F.trend(w, true), podej = w.filter((x) => x.g != null);
+  const zmiana = (l: F.PunktTrendu[]) => {
+    const o = l[l.length - 1];
+    const s = o && l.filter((p) => p.d <= plus(o.d, -42)).pop();
+    return o && s ? `${plusMinus(o.tr - s.tr)} pkt od ${dm(s.d)}` : "za mało biegów na porównanie";
+  };
+  const karta = (nazwa: string, l: F.PunktTrendu[]) => { const o = l[l.length - 1]; return `<section class="card"><span class="mono">${nazwa}</span><span class="duzy">${o ? liczba(o.tr) : "—"}<small>pkt</small></span><span class="sub">${o ? zmiana(l) : "brak danych"}</span></section>`; };
+  const wykres = (l: F.PunktTrendu[], opis: string) => l.length >= 2 ? line(l.slice(-20).map((p) => ({ d: p.d, v: p.tr })), { aria: opis, jedn: "pkt" }) : '<p class="sub">Wykres pojawi się po dwóch biegach.</p>';
+  const uwagi = (x: F.Wynik) => [
+    x.ps >= 5 ? `piasek ${x.ps}%` : "", x.po ? `pominięto ${x.po / 2} min sypkiego piasku` : "", (x.t ?? 0) >= F.UPAL_C ? `upał ${Math.round(x.t!)}°C` : "",
+    (x.w ?? 0) >= F.WIATR_MS ? `wiatr ${Math.round(x.w!)} m/s` : "", x.dr != null && x.dr <= -5 ? `spadek w 2. połowie ${liczba(Math.abs(x.dr))}%` : "",
+    x.x == null && !x.e ? "za mało równych odcinków" : "", x.e ? `błąd: ${x.e}` : "", !x.m && !x.e && x.tr ? "bez mapy podłoża" : "",
+  ].filter(Boolean).join(" · ");
+  const lista = [...w].reverse().slice(0, 25).map((x) => `<div><div class="co"><b>${x.tr ? "Teren" : "Szosa"} · ${liczba(x.km)} km</b><span>${esc([dm(x.d), uwagi(x)].filter(Boolean).join(" · "))}</span></div><span class="hr">${x.x != null ? liczba(x.x) : "—"}</span></div>`).join("");
+  const pias = F.piasekZDanych(w);
+  const tresc = `${info ? `<p class="note">${esc(info)}</p>` : ""}${czeka && !info ? `<p class="note"><b>Liczę biegi: zostało ${czeka}.</b> Strona odświeża się sama, po jednym biegu. Możesz ją zamknąć i wrócić później.</p>` : ""}
+<div class="kafle">${karta("Szosa", sz)}${karta("Teren", te)}</div>
+<section class="card"><span class="mono">Trend na szosie</span>${wykres(sz, "Trend indeksu formy na szosie")}</section>
+<section class="card"><span class="mono">Trend w terenie</span>${wykres(te, "Trend indeksu formy w terenie")}</section>
+<section class="card"><span class="mono">Podejścia · metry w górę na godzinę</span>
+  <div class="lista">${[...podej].reverse().slice(0, 10).map((x) => `<div><div class="co"><b>${x.g} m/h</b><span>${dm(x.d)} · ${liczba(x.gn / 2, 0)} min pomiaru${x.gn < 40 ? " · wstępny, za krótki" : ""}</span></div></div>`).join("") || '<p class="sub">Brak podejść o nachyleniu od 10%, trwających razem co najmniej 5 minut.</p>'}</div>
+  <p class="sub">Przeliczone na to samo tętno${cfg ? ` (${Math.round(cfg.hrSpocz + 0.63 * (cfg.hrMax - cfg.hrSpocz))} bpm)` : ""}. Wiarygodne od 20 minut podejścia.${u.limitHr ? ` Nie przyspieszaj dla wyniku: limit ${u.limitHr} obowiązuje zawsze.` : ""}</p>
+</section>
+<section class="card"><div style="display:flex;justify-content:space-between"><span class="mono">Bieg</span><span class="mono">indeks</span></div><div class="lista">${lista || '<p class="sub">Jeszcze nic nie policzono.</p>'}</div></section>
+<section class="card"><details><summary>Jak to liczymy i czego to nie mówi</summary><ul>
+  <li>${esc(F.OPIS_METODY)}</li>
+  <li>Liczą się 30-sekundowe odcinki po pierwszych 10 minutach${cfg ? `, przy tętnie ${Math.round(cfg.hrSpocz + 0.59 * (cfg.hrMax - cfg.hrSpocz))}–${Math.round(cfg.hrSpocz + 0.71 * (cfg.hrMax - cfg.hrSpocz))}` : ""}, bez postojów i skoków czujnika. Trend to mediana z 5 biegów.</li>
+  <li>Poprawki: podbiegi i marsz (Minetti 2002), zbiegi według tętna (Strava 2017), wysokość n.p.m. (Wehrlin i Hallén 2006), wiatr z kierunkiem biegu (ostrożnie, badania się różnią), podłoże.</li>
+  <li>Podłoże: szosa 1,00, teren ${liczba(F.WSP.las, 2)}, piasek ${liczba(F.WSP.piasek, 2)}. Wartości wstępne, wyliczone z kilku biegów.${pias ? ` Z Twoich ${pias.ile} biegów po plaży wychodzi teraz ${liczba(pias.wsp, 2)}.` : ""}</li>
+  <li>Bez poprawki: upał, odwodnienie, sen, kofeina, choroba, leki i zmęczenie. Upał, silny wiatr i piasek zmniejszają wagę biegu w trendzie.</li>
+  <li>Tętno z nadgarstka bywa błędne. Pasek piersiowy da pewniejszy wynik.</li>
+  ${cfg ? `<li>Przyjęte tętno: maksymalne ${cfg.hrMax} (z Garmina), spoczynkowe ${cfg.hrSpocz}. Są stałe, żeby biegi dało się porównywać.</li>` : ""}
+</ul></details>
+<p class="sub">Pogoda: Open-Meteo.com (CC BY 4.0). Mapa: © autorzy OpenStreetMap (ODbL).</p>
+<form method="post" action="/forma/licz"><input type="hidden" name="csrf" value="${token}"><button type="submit" class="drugi">Przelicz wszystko od nowa</button></form></section>`;
+  const res = await strona(env, "BIEGapka · forma", glowka, tresc);
+  if (czeka && !info) res.headers.set("Refresh", `1; url=/forma/licz${po.length ? `?po=${po.join(",")}` : ""}`);
+  else if (po.some((x) => !wyniki.has(x))) res.headers.set("Refresh", `20; url=/forma?po=${po.join(",")}`);
+  return res;
 }
 
 // ---------- zdrówko: suplementy i ciśnienie ----------
@@ -1293,6 +1435,7 @@ async function kontekstTrenera(env: Env, zPlanem = true): Promise<string> {
     const s = statyWagi(await wszystkiePomiary(env, plus(dzis, -89), dzis), dzis);
     l.push(`Waga: ostatnia ${s.ost ? `${s.ost.kg} kg (${s.ost.data})` : "brak"}, średnia 7 dni ${s.sr7 != null ? r1(s.sr7) : "-"} kg, zmiana w 4 tygodnie ${s.zmiana != null ? r1(s.zmiana) : "-"} kg, cel ${u.wagaCel ?? "-"} kg.`);
   } else l.push("Waga: wyłączona przez biegacza, nie komentuj wagi.");
+  if (u.formaPokaz) l.push(`Indeks formy BIEGapki: ${JSON.stringify(F.podsumowanieFormy(await F.czytajWyniki(env), await F.czytajCfg(env)))}`);
   if (u.zdrowkoPokaz) {
     const pz = Z.podsumowanie(await Z.czytaj(env), u, dzis, null, plus(dzis, -13), plus(dzis, -29));
     l.push(`Zdrówko (suplementy i ciśnienie domowe, norma <135/85): ${JSON.stringify(pz)}`);
@@ -1572,7 +1715,7 @@ export async function webHandler(request: Request, env: Env, ctx?: ExecutionCont
   if (pathname === "/logowanie" && (m === "GET" || m === "POST")) return login(request, env);
   if (pathname === "/wyloguj" && m === "GET") return logout(request, env);
   if (pathname === "/api/tarcza" && m === "GET") return apiTarcza(request, env, ctx);
-  if (!["/panel", "/trening", "/dzis", "/trener", "/regeneracja", "/treningi", "/waga", "/zdrowko", "/tlo", "/ustawienia", "/ustawienia/gpx", "/ustawienia/zdjecie", "/bieg", "/bieg/lista", "/ustawienia/zegarek", "/trening/plan", "/start"].includes(pathname)) return null;
+  if (!["/panel", "/trening", "/dzis", "/trener", "/regeneracja", "/treningi", "/waga", "/zdrowko", "/tlo", "/ustawienia", "/ustawienia/gpx", "/ustawienia/zdjecie", "/bieg", "/bieg/lista", "/ustawienia/zegarek", "/trening/plan", "/forma", "/forma/licz", "/start"].includes(pathname)) return null;
   if (pathname === "/start") return start();
   if (!(await sessionLogin(request, env))) return redirect("/start");
   if (pathname === "/panel" && m === "GET") return panel(env, ctx);
@@ -1583,6 +1726,8 @@ export async function webHandler(request: Request, env: Env, ctx?: ExecutionCont
   if (pathname === "/trener" && m === "GET") return trenerStrona(request, env, new URL(request.url).searchParams.get("wyslano") ? (env.ANTHROPIC_API_KEY ? "Wysłano. Trener pisze odpowiedź, strona odświeży się sama." : "Wysłano. Trener odpowie w ciągu godziny.") : "");
   if (pathname === "/trener" && m === "POST") return wyslijDoTrenera(request, env, ctx);
   if (pathname === "/treningi" && m === "GET") return treningi(env);
+  if (pathname === "/forma" && m === "GET") return formaStrona(request, env);
+  if (pathname === "/forma/licz" && (m === "GET" || m === "POST")) return formaLicz(request, env);
   if (pathname === "/waga" && m === "GET") return wagaStrona(request, env);
   if (pathname === "/zdrowko" && m === "GET") return zdrowkoStrona(request, env);
   if (pathname === "/zdrowko" && m === "POST") return zapiszZdrowko(request, env);

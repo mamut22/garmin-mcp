@@ -9,6 +9,7 @@ import { czytajSkrzynke, odpowiedz } from "./trener";
 import { wszystkiePomiary } from "./waga";
 import * as Z from "./zdrowko";
 import { PLAN_KEY } from "./plan";
+import * as F from "./forma";
 
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD");
 const range = {
@@ -175,6 +176,19 @@ function buildServer(env: Env): McpServer {
       }
       const plan = await env.OAUTH_KV.get(PLAN_KEY, "json");
       return { content: [{ type: "text" as const, text: JSON.stringify({ ustawienia, waga, zdrowko, planTygodnia: plan, wiadomosci }, null, 1) }] };
+    }) as never,
+  );
+  server.registerTool(
+    "get_forma",
+    {
+      description: "BIEGapka: własny indeks formy (trend na szosie, trend w terenie, podejścia w metrach na godzinę przy stałym tętnie). Szacunek w punktach, nie VO2max: porównuj tylko zmiany tego samego biegacza.",
+      inputSchema: {},
+      annotations: { readOnlyHint: true, openWorldHint: false },
+    },
+    (async () => {
+      const ust = await env.OAUTH_KV.get<{ formaPokaz?: boolean }>("biegapka:ustawienia", "json");
+      const dane = ust?.formaPokaz ? F.podsumowanieFormy(await F.czytajWyniki(env), await F.czytajCfg(env)) : "wyłączony przez biegacza";
+      return { content: [{ type: "text" as const, text: JSON.stringify(dane, null, 1) }] };
     }) as never,
   );
   server.registerTool(
