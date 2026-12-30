@@ -64,6 +64,8 @@ export interface Wynik {
   se?: number | null; // sen przed biegiem, h
   st?: number | null; // stres dzień wcześniej (Garmin)
   e?: string; // błąd
+  pr?: number; // liczba prób policzenia (błąd lub brak mapy: najwyżej 3)
+  mb?: 1; // bieg z GPS bez mapy podłoża: spróbujemy jeszcze raz pobrać mapę
 }
 
 // ---------- plik z Garmina: ZIP i FIT ----------
@@ -463,14 +465,15 @@ async function senIStres(env: Env, data: string): Promise<{ se: number | null; s
 export interface BiegDoLiczenia { id: string; data: string; teren: boolean; km: number }
 
 /** Pobiera plik biegu, liczy i zapisuje. Błąd też jest zapisywany (na dobę), żeby kolejka nie stanęła. */
-export async function przelicz(env: Env, b: BiegDoLiczenia, cfg: Cfg, masa: number, wzrostCm: number, odniesienie: number | null): Promise<Wynik> {
+export async function przelicz(env: Env, b: BiegDoLiczenia, cfg: Cfg, masa: number, wzrostCm: number, odniesienie: number | null, proba = 1): Promise<Wynik> {
+  // Wyniki zapisują się NA STAŁE (bez wygasania): wcześniej wygasały po dobie i wszystko liczyło się od nowa.
   const blad = async (e: string): Promise<Wynik> => {
-    const w: Wynik = { d: b.data, tr: b.teren ? 1 : 0, km: b.km, n: 0, x: null, ps: 0, po: 0, gn: 0, m: 0, e };
-    await env.OAUTH_KV.put(PREFIKS + b.id, "1", { metadata: w, expirationTtl: 86400 });
+    const w: Wynik = { d: b.data, tr: b.teren ? 1 : 0, km: b.km, n: 0, x: null, ps: 0, po: 0, gn: 0, m: 0, e, pr: proba };
+    await env.OAUTH_KV.put(PREFIKS + b.id, "1", { metadata: w });
     return w;
   };
-  // znacznik przed obliczeniami: gdyby Cloudflare je przerwał, następne wejście pominie ten bieg
-  await blad("obliczenia przerwane, ponowna próba za dobę");
+  // znacznik przed obliczeniami: gdyby Cloudflare je przerwał, bieg nie zablokuje kolejki (najwyżej 3 próby)
+  await blad(`obliczenia przerwane (próba ${proba} z 3)`);
   try {
     const z = czytajFit(await rozpakujFit(await garminBajty(env, `/download-service/files/activity/${b.id}`)));
     let laMin = 90, laMax = -90, loMin = 180, loMax = -180, sLa = 0, sLo = 0, ile = 0;
@@ -484,9 +487,10 @@ export async function przelicz(env: Env, b: BiegDoLiczenia, cfg: Cfg, masa: numb
     const [pog, pl] = maGps
       ? await Promise.all([pogoda(sLa / ile, sLo / ile, (z.t[0] + z.t[z.n - 1]) / 2), plaze(env, laMin, loMin, laMax, loMax)])
       : [null, null];
-    const w: Wynik = { d: b.data, km: b.km, ...(await senIStres(env, b.data)), ...policzBieg(z, cfg, { teren: b.teren, masa, wzrostCm, pogoda: pog, plaze: pl, odniesienie }) };
-    // bez mapy wynik jest tymczasowy: po dobie policzy się jeszcze raz
-    await env.OAUTH_KV.put(PREFIKS + b.id, "1", { metadata: w, ...(maGps && !pl ? { expirationTtl: 86400 } : {}) });
+    const w: Wynik = { d: b.data, km: b.km, ...(await senIStres(env, b.data)), ...policzBieg(z, cfg, { teren: b.teren, masa, wzrostCm, pogoda: pog, plaze: pl, odniesienie }), pr: proba };
+    // bez mapy wynik też zostaje; oznaczony, żeby w tle spróbować jeszcze raz pobrać mapę
+    if (maGps && !pl) w.mb = 1;
+    await env.OAUTH_KV.put(PREFIKS + b.id, "1", { metadata: w });
     return w;
   } catch (err) {
     return blad(String((err as Error)?.message ?? err).slice(0, 120));
@@ -562,11 +566,27 @@ export function piasekZDanych(wyniki: Map<string, Wynik>): { wsp: number; ile: n
   return xs.length ? { wsp: Math.round(100 * mediana(xs)!) / 100, ile: xs.length } : null;
 }
 
+// ---------- kolejka liczenia w tle (cron co minutę, jeden bieg na wywołanie) ----------
+
+export const KOLEJKA_KEY = "forma:kolejka";
+export const MAX_PROB = 3;
+export interface Kolejka { ids: BiegDoLiczenia[]; kiedy: string; wyniki: Record<string, Wynik> }
+
+export async function czytajKolejke(env: Env): Promise<Kolejka | null> {
+  return env.OAUTH_KV.get<Kolejka>(KOLEJKA_KEY, "json");
+}
+export async function zapiszKolejke(env: Env, k: Kolejka): Promise<void> {
+  await env.OAUTH_KV.put(KOLEJKA_KEY, JSON.stringify(k));
+}
+/** Bieg do ponowienia: błąd albo brak mapy, mniej niż 3 próby. */
+export const doPonowienia = (w: Wynik) => (w.pr ?? 1) < MAX_PROB && (!!w.e || w.mb === 1);
+
 const CZYSC_KEY = "forma:czysc";
 /** Zleca usunięcie wyników i zapamiętanych tętn: potem wszystko liczy się od nowa. */
 export async function wyczysc(env: Env): Promise<void> {
-  await env.OAUTH_KV.put(CZYSC_KEY, JSON.stringify([...(await czytajWyniki(env)).keys()]), { expirationTtl: 3600 });
+  await env.OAUTH_KV.put(CZYSC_KEY, JSON.stringify([...(await czytajWyniki(env)).keys()]), { expirationTtl: 86400 });
   await env.OAUTH_KV.delete(CFG_KEY);
+  await env.OAUTH_KV.delete(KOLEJKA_KEY);
 }
 /** Usuwa porcję zleconych wyników (darmowy Cloudflare: do 50 operacji na żądanie). Zwraca, czy zostało coś jeszcze. */
 export async function czyscPorcje(env: Env): Promise<boolean> {
@@ -574,7 +594,7 @@ export async function czyscPorcje(env: Env): Promise<boolean> {
   if (!l) return false;
   await Promise.all(l.slice(0, 40).map((k) => env.OAUTH_KV.delete(PREFIKS + k)));
   const reszta = l.slice(40);
-  if (reszta.length) await env.OAUTH_KV.put(CZYSC_KEY, JSON.stringify(reszta), { expirationTtl: 3600 });
+  if (reszta.length) await env.OAUTH_KV.put(CZYSC_KEY, JSON.stringify(reszta), { expirationTtl: 86400 });
   else await env.OAUTH_KV.delete(CZYSC_KEY);
   return reszta.length > 0;
 }

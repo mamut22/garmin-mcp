@@ -9,8 +9,8 @@
   "observability": { "enabled": true },
   // Nothing in this file needs editing. The Worker uses the address it is reached on, and your
   // GitHub username is a secret (below), so it survives every redeploy.
-  // Poniedziałek 3:05 UTC (4:05 zimą w Polsce): nowy plan tygodnia.
-  "triggers": { "crons": ["5 3 * * 1"] },
+  // Poniedziałek 3:05 UTC (4:05 zimą w Polsce): nowy plan tygodnia. Co minutę: indeks formy w tle.
+  "triggers": { "crons": ["5 3 * * 1", "* * * * *"] },
   "kv_namespaces": [
     // No id needed: Wrangler and the Deploy button create the namespace on first deploy.
     { "binding": "OAUTH_KV" }
@@ -20,7 +20,7 @@
   "env": {
     "karolcia": {
       "name": "biegapka-karolcia",
-      "triggers": { "crons": ["5 3 * * 1"] },
+      "triggers": { "crons": ["5 3 * * 1", "* * * * *"] },
       "kv_namespaces": [
         { "binding": "OAUTH_KV" }
       ]

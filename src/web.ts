@@ -979,7 +979,7 @@ async function cfgFormy(env: Env, dzis: string): Promise<F.Cfg | null> {
 /** Biegi policzone przed chwilą: lista kluczy w KV pokazuje nowy wynik z opóźnieniem do minuty. */
 const swiezoPoliczone = (request: Request) => (new URL(request.url).searchParams.get("po") ?? "").split(",").filter((x) => /^\d{1,20}$/.test(x)).slice(-60);
 
-/** Jeden bieg na jedno wejście: darmowy plan Cloudflare daje mało czasu procesora na żądanie. */
+/** POST: przelicz wszystko od nowa (czyszczenie i liczenie idą w tle). GET: powrót na stronę formy. */
 async function formaLicz(request: Request, env: Env): Promise<Response> {
   const u = await readSettings(env);
   if (!u.formaPokaz) return redirect("/forma");
@@ -987,25 +987,50 @@ async function formaLicz(request: Request, env: Env): Promise<Response> {
     const f = await request.formData();
     if (String(f.get("csrf") ?? "") !== (await csrfFor(request))) return redirect("/forma");
     await F.wyczysc(env);
-    return redirect("/forma/licz");
   }
-  if (await F.czyscPorcje(env)) return redirect("/forma/licz");
+  return redirect("/forma");
+}
+
+/**
+ * Jeden krok liczenia formy w tle (cron co minutę). Darmowy Cloudflare daje mało czasu procesora,
+ * więc jeden bieg na wywołanie; strona nie musi być otwarta.
+ */
+export async function formaKrok(env: Env): Promise<void> {
+  const u = await readSettings(env);
+  if (!u.formaPokaz || !u.bieg) return;
+  if (await F.czyscPorcje(env)) return;
   const dzis = dzisW(u.strefa);
-  const [biegi, wyniki] = await Promise.all([biegiDoFormy(env, dzis), F.czytajWyniki(env)]);
-  // od najstarszego: każdy bieg na piasku ma już wtedy poziom odniesienia z szosy
-  const po = swiezoPoliczone(request);
-  const b = biegi.filter((x) => !wyniki.has(x.id) && !po.includes(x.id)).sort((a, c) => a.data.localeCompare(c.data))[0];
-  const cfg = b ? await cfgFormy(env, dzis) : null;
-  if (b && cfg) {
+  let q = await F.czytajKolejke(env);
+  if (!q || (q.ids.length === 0 && Date.now() - Date.parse(q.kiedy) > 3 * 3600e3)) {
+    // co 3 godziny (albo na prośbę strony) sprawdź nowe biegi i te do ponowienia
+    const [biegi, wyniki] = await Promise.all([biegiDoFormy(env, dzis), F.czytajWyniki(env)]);
+    const brak = biegi.filter((x) => !wyniki.has(x.id));
+    const ponow = biegi.filter((x) => { const w = wyniki.get(x.id); return !!w && F.doPonowienia(w); }).slice(0, 5);
+    // od najstarszego: każdy bieg na piasku ma już wtedy poziom odniesienia z szosy
+    q = { ids: [...brak, ...ponow].sort((a, c) => a.data.localeCompare(c.data)), kiedy: new Date().toISOString(), wyniki: Object.fromEntries(wyniki) };
+    await F.zapiszKolejke(env, q);
+    return;
+  }
+  const b = q.ids[0];
+  if (!b) return;
+  const proba = (q.wyniki[b.id]?.pr ?? 0) + 1;
+  const cfg = await cfgFormy(env, dzis);
+  if (!cfg) return;
+  if (proba > F.MAX_PROB) {
+    q.ids.shift();
+  } else {
     const profil = ((await garminGet(env, "/userprofile-service/userprofile/settings").catch(() => null)) as J)?.userData;
     const wzrost = Number(profil?.height) >= 120 && Number(profil?.height) <= 230 ? Number(profil.height) : 175;
     let masa = Number(profil?.weight) > 1000 ? Number(profil.weight) / 1000 : Number(profil?.weight) || 75;
-    if (u.wagaPokaz) masa = (await wszystkiePomiary(env, plus(b.data, -60), plus(b.data, 14))).sort((p, q) => Math.abs(dniMiedzy(p.data, b.data)) - Math.abs(dniMiedzy(q.data, b.data)))[0]?.kg ?? masa;
-    const odn = F.trend(wyniki, false).filter((p) => p.d <= b.data).pop()?.tr ?? null;
-    await F.przelicz(env, b, cfg, masa, wzrost, odn);
-    po.push(b.id);
-  } else if (b) return redirect("/forma?brak=1");
-  return redirect(`/forma${po.length ? `?po=${po.join(",")}` : ""}`);
+    if (u.wagaPokaz) masa = (await wszystkiePomiary(env, plus(b.data, -60), plus(b.data, 14))).sort((p, r) => Math.abs(dniMiedzy(p.data, b.data)) - Math.abs(dniMiedzy(r.data, b.data)))[0]?.kg ?? masa;
+    const odn = F.trend(new Map(Object.entries(q.wyniki)), false).filter((p) => p.d <= b.data).pop()?.tr ?? null;
+    // próba zapisana w kolejce przed liczeniem: przerwanie przez Cloudflare nie zapętli kolejki
+    q.wyniki[b.id] = { ...(q.wyniki[b.id] ?? { d: b.data, tr: b.teren ? 1 : 0, km: b.km, n: 0, x: null, ps: 0, po: 0, gn: 0, m: 0 }), pr: proba };
+    const w = await F.przelicz(env, b, cfg, masa, wzrost, odn, proba);
+    q.wyniki[b.id] = w;
+    if (!F.doPonowienia(w) || proba >= F.MAX_PROB) q.ids.shift();
+  }
+  await F.zapiszKolejke(env, q);
 }
 
 async function kafelFormy(env: Env): Promise<string> {
@@ -1026,7 +1051,11 @@ async function formaStrona(request: Request, env: Env): Promise<Response> {
   let biegi: F.BiegDoLiczenia[] = [], info = "";
   try { biegi = await biegiDoFormy(env, dzis); } catch { info = "Garmin chwilowo nie odpowiada, pokazuję zapisane wyniki."; }
   const po = swiezoPoliczone(request);
-  const czeka = biegi.filter((b) => !wyniki.has(b.id) && !po.includes(b.id)).length;
+  const kolejka = await F.czytajKolejke(env);
+  const czekaBiegi = biegi.filter((b) => !wyniki.has(b.id) && !po.includes(b.id));
+  const czeka = Math.max(czekaBiegi.length, kolejka?.ids.length ?? 0);
+  // nowe biegi, a kolejka pusta: poproś tło o sprawdzenie przy najbliższej minucie
+  if (czekaBiegi.length && kolejka && kolejka.ids.length === 0) await env.OAUTH_KV.delete(F.KOLEJKA_KEY);
   const brakTetna = new URL(request.url).searchParams.get("brak") === "1";
   if (brakTetna) info = "Garmin nie podał tętna maksymalnego albo spoczynkowego, więc nie da się liczyć. Ustaw strefy tętna w Garmin Connect i odśwież stronę.";
   const cfg = await F.czytajCfg(env);
@@ -1054,7 +1083,7 @@ async function formaStrona(request: Request, env: Env): Promise<Response> {
   const pytanieBloto = oBloto ? `<form method="post" action="/dziennik" class="card"><input type="hidden" name="csrf" value="${token}"><input type="hidden" name="blotoId" value="${esc(oBloto[0])}"><span class="mono">Bieg w terenie ${dm(oBloto[1].d)}</span><p>Przez 3 dni przed biegiem spadło ok. ${liczba(oBloto[1].r!, 0)} mm deszczu. Było błoto?</p><div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px"><button class="tog" name="bloto" value="0" style="justify-content:center">Nie</button><button class="tog" name="bloto" value="1" style="justify-content:center">Trochę</button><button class="tog" name="bloto" value="2" style="justify-content:center">Dużo</button></div></form>` : "";
   const czynniki = F.wplywy(wyniki, dz).map((c) => `<div><div class="co"><b>${esc(c.nazwa)}</b><span>${c.n < 20 ? `za mało danych: ${c.n} z 20 biegów` : c.pewny ? `wyraźny związek w ${c.n} biegach` : `brak pewnego związku w ${c.n} biegach`}</span></div><span class="hr">${c.n >= 20 && c.pewny ? plusMinus(c.naJednostke) : "—"}</span></div>`).join("");
   const pias = F.piasekZDanych(wyniki);
-  const tresc = `${info ? `<p class="note">${esc(info)}</p>` : ""}${czeka && !info ? `<p class="note"><b>Liczę biegi: zostało ${czeka}.</b> Strona odświeża się sama, po jednym biegu. Możesz ją zamknąć i wrócić później.</p>` : ""}
+  const tresc = `${info ? `<p class="note">${esc(info)}</p>` : ""}${czeka && !info ? `<p class="note"><b>Liczę biegi w tle: zostało ${czeka}</b> (jeden na minutę, ok. ${czeka < 60 ? `${czeka} min` : `${liczba(czeka / 60)} h`}). Nie musisz trzymać otwartej strony: policzone wyniki zostają zapisane na stałe.</p>` : ""}
 ${pytanieBloto}
 <div class="kafle">${karta("Szosa", sz)}${karta("Teren", te)}</div>
 <section class="card"><span class="mono">Trend na szosie</span>${wykres(sz, "Trend indeksu formy na szosie")}</section>
@@ -1080,8 +1109,7 @@ ${pytanieBloto}
 <p class="sub">Pogoda: Open-Meteo.com (CC BY 4.0). Mapa: © autorzy OpenStreetMap (ODbL).</p>
 <form method="post" action="/forma/licz"><input type="hidden" name="csrf" value="${token}"><button type="submit" class="drugi">Przelicz wszystko od nowa</button></form></section>`;
   const res = await strona(env, "BIEGapka · forma", glowka, tresc);
-  if (czeka && !info) res.headers.set("Refresh", `1; url=/forma/licz${po.length ? `?po=${po.join(",")}` : ""}`);
-  else if (po.some((x) => !wyniki.has(x))) res.headers.set("Refresh", `20; url=/forma?po=${po.join(",")}`);
+  if (czeka && !info) res.headers.set("Refresh", "60"); // tylko podgląd postępu, liczenie idzie w tle
   return res;
 }
 
