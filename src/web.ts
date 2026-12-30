@@ -979,15 +979,11 @@ async function cfgFormy(env: Env, dzis: string): Promise<F.Cfg | null> {
 /** Biegi policzone przed chwilą: lista kluczy w KV pokazuje nowy wynik z opóźnieniem do minuty. */
 const swiezoPoliczone = (request: Request) => (new URL(request.url).searchParams.get("po") ?? "").split(",").filter((x) => /^\d{1,20}$/.test(x)).slice(-60);
 
-/** POST: przelicz wszystko od nowa (czyszczenie i liczenie idą w tle). GET: powrót na stronę formy. */
-async function formaLicz(request: Request, env: Env): Promise<Response> {
-  const u = await readSettings(env);
-  if (!u.formaPokaz) return redirect("/forma");
-  if (request.method === "POST") {
-    const f = await request.formData();
-    if (String(f.get("csrf") ?? "") !== (await csrfFor(request))) return redirect("/forma");
-    await F.wyczysc(env);
-  }
+/**
+ * Stary adres liczenia: tylko przekierowanie. Przycisk „Przelicz wszystko od nowa” usunięty na prośbę
+ * Cezarego (przypadkowe kliknięcie kasowało 2 lata wyników i zużywało dzienny limit zapisów KV).
+ */
+async function formaLicz(_request: Request, _env: Env): Promise<Response> {
   return redirect("/forma");
 }
 
@@ -1117,7 +1113,7 @@ ${pytanieBloto}
   ${cfg ? `<li>Przyjęte tętno: maksymalne ${cfg.hrMax} (z Garmina), spoczynkowe ${cfg.hrSpocz}. Są stałe, żeby biegi dało się porównywać.</li>` : ""}
 </ul></details>
 <p class="sub">Pogoda: Open-Meteo.com (CC BY 4.0). Mapa: © autorzy OpenStreetMap (ODbL).</p>
-<form method="post" action="/forma/licz"><input type="hidden" name="csrf" value="${token}"><button type="submit" class="drugi">Przelicz wszystko od nowa</button></form></section>`;
+</section>`;
   const res = await strona(env, "BIEGapka · forma", glowka, tresc);
   if (czeka && !info) res.headers.set("Refresh", "300"); // tylko podgląd postępu, liczenie idzie w tle
   return res;
