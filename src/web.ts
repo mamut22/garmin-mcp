@@ -1039,6 +1039,38 @@ export async function formaKrok(env: Env): Promise<void> {
   await F.przelicz(env, b, cfg, masa, wzrost, odn, proba);
 }
 
+// ---------- VO2max z Garmina: do porównania kierunku z indeksem formy ----------
+
+const VO2_KEY = "forma:vo2garmin";
+interface PunktVo2 { d: string; v: number }
+
+/** Dzienne VO2max z Garmina (bieganie) z 2 lat. Pamięć podręczna 12 h: 2 zapisy KV na dobę. */
+async function vo2Garmin(env: Env, dzis: string): Promise<PunktVo2[]> {
+  const jest = await env.OAUTH_KV.get<PunktVo2[]>(VO2_KEY, "json");
+  if (jest) return jest;
+  const out = new Map<string, number>();
+  // okna po 90 dni: Garmin nie zawsze oddaje dłuższy zakres w jednym zapytaniu
+  for (let k = 0; k < Math.ceil(FORMA_DNI / 90); k++) {
+    const do_ = plus(dzis, -90 * k), od = plus(do_, -89);
+    const r = await garminGet(env, `/metrics-service/metrics/maxmet/daily/${od}/${do_}`).catch(() => null);
+    for (const x of (Array.isArray(r) ? r : []) as J[]) {
+      const g = x?.generic ?? x;
+      const d = String(g?.calendarDate ?? "").slice(0, 10), v = Number(g?.vo2MaxPreciseValue ?? g?.vo2MaxValue);
+      if (/^\d{4}-\d{2}-\d{2}$/.test(d) && v > 20 && v < 95) out.set(d, Math.round(v * 10) / 10);
+    }
+  }
+  const l = [...out].map(([d, v]) => ({ d, v })).sort((a, b) => a.d.localeCompare(b.d));
+  if (l.length) await env.OAUTH_KV.put(VO2_KEY, JSON.stringify(l), { expirationTtl: 12 * 3600 });
+  return l;
+}
+
+/** Jeden punkt na tydzień (ostatnia wartość tygodnia), od podanej daty. */
+const vo2Tygodniowo = (l: PunktVo2[], od: string): PunktVo2[] => {
+  const m = new Map<string, PunktVo2>();
+  for (const p of l) if (p.d >= od) m.set(P.poniedzialek(p.d), p);
+  return [...m.values()];
+};
+
 async function kafelFormy(env: Env): Promise<string> {
   const [m, dz] = await Promise.all([F.czytajWyniki(env), D.czytaj(env)]);
   const s = F.trend(m, false, dz).pop(), t = F.trend(m, true, dz).pop(), g = [...m.values()].filter((x) => x.g != null).sort((a, b) => a.d.localeCompare(b.d)).pop();
@@ -1089,11 +1121,27 @@ async function formaStrona(request: Request, env: Env): Promise<Response> {
   const pytanieBloto = oBloto ? `<form method="post" action="/dziennik" class="card"><input type="hidden" name="csrf" value="${token}"><input type="hidden" name="blotoId" value="${esc(oBloto[0])}"><span class="mono">Bieg w terenie ${dm(oBloto[1].d)}</span><p>Przez 3 dni przed biegiem spadło ok. ${liczba(oBloto[1].r!, 0)} mm deszczu. Było błoto?</p><div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px"><button class="tog" name="bloto" value="0" style="justify-content:center">Nie</button><button class="tog" name="bloto" value="1" style="justify-content:center">Trochę</button><button class="tog" name="bloto" value="2" style="justify-content:center">Dużo</button></div></form>` : "";
   const czynniki = F.wplywy(wyniki, dz).map((c) => `<div><div class="co"><b>${esc(c.nazwa)}</b><span>${c.n < 20 ? `za mało danych: ${c.n} z 20 biegów` : c.pewny ? `wyraźny związek w ${c.n} biegach` : `brak pewnego związku w ${c.n} biegach`}</span></div><span class="hr">${c.n >= 20 && c.pewny ? plusMinus(c.naJednostke) : "—"}</span></div>`).join("");
   const pias = F.piasekZDanych(wyniki);
+  // VO2max z Garmina: ten sam okres co wykres szosy, jeden punkt na tydzień
+  const vo2 = await vo2Garmin(env, dzis).catch(() => [] as PunktVo2[]);
+  const odVo2 = sz.slice(-60)[0]?.d ?? plus(dzis, -420);
+  const vo2T = vo2Tygodniowo(vo2, odVo2);
+  const zmiana6 = (l: { d: string; v: number }[]) => {
+    const o = l[l.length - 1], s = o && l.filter((p) => p.d <= plus(o.d, -42)).pop();
+    return o && s ? plusMinus(o.v - s.v) : "—";
+  };
+  // średnia różnica indeks szosa − Garmin w tych samych tygodniach (wyliczenie BIEGapki)
+  const szT = new Map(sz.map((p) => [P.poniedzialek(p.d), p.tr]));
+  const roz = vo2T.map((p) => (szT.has(P.poniedzialek(p.d)) ? szT.get(P.poniedzialek(p.d))! - p.v : null)).filter((x): x is number => x != null);
+  const sredniaRoz = roz.length >= 4 ? roz.reduce((a, b) => a + b, 0) / roz.length : null;
+  const kartaVo2 = vo2T.length >= 2 ? `<section class="card"><span class="mono">VO₂max z Garmina · dla porównania</span>${line(vo2T, { aria: "VO2max z Garmina, jeden punkt na tydzień", jedn: "ml/kg/min" })}
+  <div class="lista"><div><div class="co"><b>Kierunek w 6 tygodni</b><span>Garmin VO₂max · indeks szosa · indeks teren</span></div><span class="hr">${zmiana6(vo2T)} · ${zmiana6(sz.map((p) => ({ d: p.d, v: p.tr })))} · ${zmiana6(te.map((p) => ({ d: p.d, v: p.tr })))}</span></div></div>
+  <p class="sub">Dane: Garmin, ostatnia wartość ${liczba(vo2T[vo2T.length - 1].v)} (${dm(vo2T[vo2T.length - 1].d)}). Garmin liczy własną metodą, więc porównuj kierunek, nie wartości.${sredniaRoz != null ? ` Wyliczenie BIEGapki: indeks na szosie jest średnio ${sredniaRoz >= 0 ? "wyżej" : "niżej"} o ${liczba(Math.abs(sredniaRoz))} pkt.` : ""}</p></section>` : "";
   const tresc = `${info ? `<p class="note">${esc(info)}</p>` : ""}${czeka && !info ? `<p class="note"><b>Liczę biegi w tle: zostało ${czeka}</b> (jeden co 5 minut, najwyżej ${F.NA_DOBE} na dobę, ok. ${czeka <= F.NA_DOBE ? `${liczba(czeka / 12)} h` : `${Math.ceil(czeka / F.NA_DOBE)} doby`}). Nie musisz trzymać otwartej strony: policzone wyniki zostają zapisane na stałe.</p>` : ""}
 ${pytanieBloto}
 <div class="kafle">${karta("Szosa", sz)}${karta("Teren", te)}</div>
 <section class="card"><span class="mono">Trend na szosie</span>${wykres(sz, "Trend indeksu formy na szosie")}</section>
 <section class="card"><span class="mono">Trend w terenie</span>${wykres(te, "Trend indeksu formy w terenie")}</section>
+${kartaVo2}
 <section class="card"><span class="mono">Podejścia · metry w górę na godzinę</span>
   <div class="lista">${[...podej].reverse().slice(0, 10).map((x) => `<div><div class="co"><b>${x.g} m/h</b><span>${dm(x.d)} · ${liczba(x.gn / 2, 0)} min pomiaru${x.gn < 40 ? " · wstępny, za krótki" : ""}</span></div></div>`).join("") || '<p class="sub">Brak podejść o nachyleniu od 10%, trwających razem co najmniej 5 minut.</p>'}</div>
   <p class="sub">Przeliczone na to samo tętno${cfg ? ` (${Math.round(cfg.hrSpocz + 0.63 * (cfg.hrMax - cfg.hrSpocz))} bpm)` : ""}. Wiarygodne od 20 minut podejścia.${u.limitHr ? ` Nie przyspieszaj dla wyniku: limit ${u.limitHr} obowiązuje zawsze.` : ""}</p>

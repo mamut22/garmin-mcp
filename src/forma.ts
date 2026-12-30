@@ -604,7 +604,7 @@ export async function czyscPorcje(env: Env): Promise<boolean> {
   return reszta.length > 0;
 }
 
-export const OPIS_METODY = "Indeks formy to szacunek w punktach, nie pomiar VO2max i nie wartość porównywalna z Garminem ani z innymi osobami. Znaczenie ma zmiana trendu: pojedynczy bieg waha się o ok. 2–4 pkt. Szosa i teren mają osobne trendy.";
+export const OPIS_METODY = "Indeks formy to wydolność tlenowa widoczna w spokojnym biegu: ile tlenu kosztuje Twoje tempo przy stałym tętnie (ok. 65% rezerwy tętna), przeliczone na warunki porównywalne (płasko, bez wiatru, twarde podłoże, nisko). Rośnie, gdy przy tym samym tętnie biegniesz szybciej. To szacunek w punktach, nie pomiar VO2max i nie wartość porównywalna z Garminem ani z innymi osobami. Znaczenie ma zmiana trendu: pojedynczy bieg waha się o ok. 2–4 pkt. Szosa i teren mają osobne trendy.";
 
 /** Zwięzłe dane dla trenera i narzędzia MCP (bez współrzędnych). */
 export function podsumowanieFormy(m: Map<string, Wynik>, cfg: Cfg | null, dz: Dziennik) {
