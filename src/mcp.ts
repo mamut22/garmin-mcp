@@ -188,7 +188,9 @@ function buildServer(env: Env): McpServer {
     },
     (async () => {
       const ust = await env.OAUTH_KV.get<{ formaPokaz?: boolean }>("biegapka:ustawienia", "json");
-      const dane = ust?.formaPokaz ? F.podsumowanieFormy(await F.czytajWyniki(env), await F.czytajCfg(env), await D.czytaj(env)) : "wyłączony przez biegacza";
+      const zm = Object.values(await F.czytajZmeczenie(env)).sort((a, b) => a.d.localeCompare(b.d)).slice(-8)
+        .map((z) => ({ data: z.d, km: z.km, minut: z.min, teren: !!z.tr, indeksGodzinami: z.x, podejsciaGodzinami: z.g, zmianaPo2hProc: F.odpornosc(z) }));
+      const dane = ust?.formaPokaz ? { ...F.podsumowanieFormy(await F.czytajWyniki(env), await F.czytajCfg(env), await D.czytaj(env)), odpornoscNaZmeczenie: { opis: "Biegi od 2,5 h: indeks i podejścia (m/h) w kolejnych godzinach; zmiana po 2 h względem pierwszych 2 h w %. Bliżej zera = lepiej.", biegi: zm } } : "wyłączony przez biegacza";
       return { content: [{ type: "text" as const, text: JSON.stringify(dane, null, 1) }] };
     }) as never,
   );

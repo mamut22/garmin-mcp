@@ -202,7 +202,11 @@ export function wspNachylenia(i: number, marsz: boolean): number {
 }
 
 export type Pierscien = [number, number][]; // [lat, lon]
-export interface Dodatki { teren: boolean; masa: number; wzrostCm: number; pogoda: Pogoda | null; plaze: Pierscien[] | null; odniesienie: number | null }
+export interface Dodatki { teren: boolean; masa: number; wzrostCm: number; pogoda: Pogoda | null; plaze: Pierscien[] | null; odniesienie: number | null; pelny?: boolean }
+/** Długi bieg godzina po godzinie: indeks i podejścia (null = za mało odcinków w tej godzinie). */
+export interface Godziny { x: (number | null)[]; g: (number | null)[] }
+const CZAS_PELNY = 12 * 3600; // odporność na zmęczenie: do 12 h biegu
+export const DLUGI_MIN = 150; // od 2,5 h liczymy odporność na zmęczenie
 
 /** Czy punkt leży na plaży; bufor w metrach, bo granica plaży w OSM kończy się na linii wody. */
 export function naPlazy(la: number, lo: number, plaze: Pierscien[], bufor: number): boolean {
@@ -225,11 +229,11 @@ export function naPlazy(la: number, lo: number, plaze: Pierscien[], bufor: numbe
 }
 
 /** Cały bieg → indeks, podejścia, udział piasku. Czyste obliczenia, bez sieci. */
-export function policzBieg(z: Zapis, cfg: Cfg, o: Dodatki): Omit<Wynik, "d" | "km" | "e"> {
+export function policzBieg(z: Zapis, cfg: Cfg, o: Dodatki): Omit<Wynik, "d" | "km" | "e"> & { godz?: Godziny } {
   const pusty = { tr: (o.teren ? 1 : 0) as 0 | 1, n: 0, x: null, ps: 0, po: 0, gn: 0, t: o.pogoda?.temp ?? null, w: o.pogoda?.wiatr ?? null, r: o.pogoda?.deszcz72 ?? null, sn: o.pogoda?.snieg ?? null, m: (o.plaze ? 1 : 0) as 0 | 1 };
   if (z.n < 300) return pusty;
   // siatka co 1 s
-  const N = Math.min(Math.round(z.t[z.n - 1] - z.t[0]) + 1, CZAS_ZAPISU);
+  const N = Math.min(Math.round(z.t[z.n - 1] - z.t[0]) + 1, o.pelny ? CZAS_PELNY : CZAS_ZAPISU);
   const siatka = (src: Float32Array): Float64Array => {
     const y = new Float64Array(N).fill(NaN);
     let j = -1; // ostatnia poprawna próbka
@@ -297,6 +301,9 @@ export function policzBieg(z: Zapis, cfg: Cfg, o: Dodatki): Omit<Wynik, "d" | "k
 
   const rez = cfg.hrMax - cfg.hrSpocz;
   const wyn: { s: number; x: number; ps: number; xs: number }[] = [], gora: number[] = [];
+  // odporność na zmęczenie: te same odcinki i przeliczenia, ale bez limitu 2 h, osobno dla każdej godziny
+  const hx: number[][] = [], hg: number[][] = [];
+  const doGodz = (t: number[][], s: number, v: number) => { const k = Math.floor(s / 3600); (t[k] ??= []).push(v); };
   for (let s = 600; s + 30 <= N; s += 30) {
     let sh = 0, sy = 0, sys = 0, sg = 0, sw = 0, svz = 0, sp = 0, vmin = 9, vm30 = 9, zl = 0, gt = 0, mr = 0;
     for (let i = s - 60; i < s + 30; i++) { if (v[i] < vmin) vmin = v[i]; mr += marsz[i]; if (i >= s - 30) zl |= zle[i]; }
@@ -304,11 +311,17 @@ export function policzBieg(z: Zapis, cfg: Cfg, o: Dodatki): Omit<Wynik, "d" | "k
     if (zl) continue;
     const hr = sh / 30, f = (hr - cfg.hrSpocz) / rez, wm = sw / 30;
     // podejścia: nachylenie od 10%, przeliczone na 63% rezerwy tętna
-    if (gt / 30 >= 0.1 && vm30 > 0.4 && f >= 0.52 && f <= 0.76) gora.push(((svz / 30) * 3600 * 0.63) / f);
+    if (gt / 30 >= 0.1 && vm30 > 0.4 && f >= 0.52 && f <= 0.76) {
+      const gm = ((svz / 30) * 3600 * 0.63) / f;
+      if (s < CZAS_ZAPISU) gora.push(gm);
+      if (o.pelny) doGodz(hg, s, gm);
+    }
     // indeks tylko z biegu po łagodnym terenie: marsz i strome odcinki zaniżały go o 10–30%
-    if (s >= CZAS_INDEKSU || vmin < 0.7 || mr > 4 || f < OKNO.od || f > OKNO.do || sg / 30 < -0.05 || sg / 30 > 0.08) continue;
+    if (vmin < 0.7 || mr > 4 || f < OKNO.od || f > OKNO.do || sg / 30 < -0.05 || sg / 30 > 0.08) continue;
     const A = Math.max(0.5, 1 - (0.063 * Math.max(0, wm - 300)) / 1000) / (1 + NA_TETNO * (f - F0));
-    wyn.push({ s, x: (3.5 + sy / 30 / f) / A, xs: (3.5 + sys / 30 / f) / A, ps: sp / 30 });
+    const q = { s, x: (3.5 + sy / 30 / f) / A, xs: (3.5 + sys / 30 / f) / A, ps: sp / 30 };
+    if (o.pelny && !(q.ps > 0.5 && o.odniesienie != null && q.x < 0.8 * o.odniesienie)) doGodz(hx, s, q.x);
+    if (s < CZAS_INDEKSU) wyn.push(q);
   }
   // sypki piasek: odcinek na plaży dużo słabszy od zwykłego poziomu biegacza nie mówi nic o formie
   const uzyte = wyn.filter((q) => !(q.ps > 0.5 && o.odniesienie != null && q.x < 0.8 * o.odniesienie));
@@ -331,7 +344,32 @@ export function policzBieg(z: Zapis, cfg: Cfg, o: Dodatki): Omit<Wynik, "d" | "k
     g: gora.length >= MIN_OKIEN ? Math.round(mediana(gora)!) : null,
     gn: gora.length,
     dr: uzyte.length >= 40 && a && b ? r1((100 * (b - a)) / a) : null,
+    ...(o.pelny ? { godz: {
+      x: Array.from({ length: Math.ceil(N / 3600) }, (_, k) => (hx[k]?.length ?? 0) >= MIN_OKIEN ? r1(mediana(hx[k])! * kw) : null),
+      g: Array.from({ length: Math.ceil(N / 3600) }, (_, k) => (hg[k]?.length ?? 0) >= MIN_OKIEN ? Math.round(mediana(hg[k])!) : null),
+    } } : {}),
   };
+}
+
+// ---------- odporność na zmęczenie (długie biegi) ----------
+
+export const ZM_KEY = "forma:zmeczenie";
+export interface Zm { d: string; km: number; min: number; tr: 0 | 1; x: (number | null)[]; g: (number | null)[] }
+export async function czytajZmeczenie(env: Env): Promise<Record<string, Zm>> {
+  return (await env.OAUTH_KV.get<Record<string, Zm>>(ZM_KEY, "json")) ?? {};
+}
+async function zapiszZmeczenie(env: Env, id: string, z: Zm): Promise<void> {
+  const m = await czytajZmeczenie(env);
+  m[id] = z;
+  await env.OAUTH_KV.put(ZM_KEY, JSON.stringify(m));
+}
+/** Zmiana po 2 h względem pierwszych 2 h, w %: indeks (płaskie, przy stałym tętnie) i podejścia. */
+export function odpornosc(z: Zm): { x: number | null; g: number | null } {
+  const zm = (l: (number | null)[]) => {
+    const a = mediana(l.slice(0, 2).filter((v): v is number => v != null)), b = mediana(l.slice(2).filter((v): v is number => v != null));
+    return a && b ? Math.round((1000 * (b - a)) / a) / 10 : null;
+  };
+  return { x: zm(z.x), g: zm(z.g) };
 }
 
 /** Współrzędna co 10 s (najbliższa próbka do 5 s), bez interpolacji przez przerwy. */
@@ -466,10 +504,10 @@ async function senIStres(env: Env, data: string): Promise<{ se: number | null; s
   return { se: sek > 0 ? Math.round(sek / 360) / 10 : null, st: stres > 0 ? stres : null };
 }
 
-export interface BiegDoLiczenia { id: string; data: string; teren: boolean; km: number }
+export interface BiegDoLiczenia { id: string; data: string; teren: boolean; km: number; min?: number }
 
 /** Pobiera plik biegu, liczy i zapisuje. Błąd też jest zapisywany (na dobę), żeby kolejka nie stanęła. */
-export async function przelicz(env: Env, b: BiegDoLiczenia, cfg: Cfg, masa: number, wzrostCm: number, odniesienie: number | null, proba = 1): Promise<Wynik> {
+export async function przelicz(env: Env, b: BiegDoLiczenia, cfg: Cfg, masa: number, wzrostCm: number, odniesienie: number | null, proba = 1, tylkoZm = false): Promise<Wynik> {
   // Wyniki zapisują się NA STAŁE (bez wygasania): wcześniej wygasały po dobie i wszystko liczyło się od nowa.
   const blad = async (e: string): Promise<Wynik> => {
     const w: Wynik = { d: b.data, tr: b.teren ? 1 : 0, km: b.km, n: 0, x: null, ps: 0, po: 0, gn: 0, m: 0, e, pr: proba };
@@ -490,12 +528,18 @@ export async function przelicz(env: Env, b: BiegDoLiczenia, cfg: Cfg, masa: numb
     const [pog, pl] = maGps
       ? await Promise.all([pogoda(sLa / ile, sLo / ile, (z.t[0] + z.t[z.n - 1]) / 2), plaze(env, laMin, loMin, laMax, loMax)])
       : [null, null];
-    const w: Wynik = { d: b.data, km: b.km, ...(await senIStres(env, b.data)), ...policzBieg(z, cfg, { teren: b.teren, masa, wzrostCm, pogoda: pog, plaze: pl, odniesienie }), pr: proba };
+    const pelny = (b.min ?? 0) >= DLUGI_MIN;
+    const { godz, ...wynik } = policzBieg(z, cfg, { teren: b.teren, masa, wzrostCm, pogoda: pog, plaze: pl, odniesienie, pelny });
+    // długi bieg: godzina po godzinie do osobnego klucza (metadane wyniku mają limit 1 KB)
+    if (godz) await zapiszZmeczenie(env, b.id, { d: b.data, km: b.km, min: b.min ?? 0, tr: b.teren ? 1 : 0, ...godz });
+    if (tylkoZm) return { d: b.data, km: b.km, ...wynik, pr: proba };
+    const w: Wynik = { d: b.data, km: b.km, ...(await senIStres(env, b.data)), ...wynik, pr: proba };
     // bez mapy wynik też zostaje; oznaczony, żeby w tle spróbować jeszcze raz pobrać mapę
     if (maGps && !pl) w.mb = 1;
     await env.OAUTH_KV.put(PREFIKS + b.id, "1", { metadata: w });
     return w;
   } catch (err) {
+    if (tylkoZm) throw err;
     return blad(String((err as Error)?.message ?? err).slice(0, 120));
   }
 }
@@ -573,7 +617,7 @@ export function piasekZDanych(wyniki: Map<string, Wynik>): { wsp: number; ile: n
 
 export const KOLEJKA_KEY = "forma:kolejka";
 export const MAX_PROB = 3;
-export interface Kolejka { ids: BiegDoLiczenia[]; kiedy: string; wyniki: Record<string, Wynik>; dzien?: string; ile?: number }
+export interface Kolejka { ids: BiegDoLiczenia[]; kiedy: string; wyniki: Record<string, Wynik>; dzien?: string; ile?: number; zm?: BiegDoLiczenia[]; zmPr?: Record<string, number> }
 /** Najwyżej tyle biegów na dobę (ok. 2 zapisy na bieg; darmowy KV: 1000 zapisów na dobę na całe konto). */
 export const NA_DOBE = 100;
 

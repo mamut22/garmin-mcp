@@ -927,7 +927,7 @@ async function zapiszWage(request: Request, env: Env): Promise<Response> {
 // ---------- indeks formy ----------
 
 const FORMA_DNI = 730, FORMA_SWIEZE = 60;
-const HISTORIA_KEY = "forma:historia";
+const HISTORIA_KEY = "forma:historia2"; // 2: z czasem biegu (odporność na zmęczenie)
 
 /** Biegi z ostatnich 2 lat, które można policzyć: co najmniej 3 km i 20 minut. Starsze niż 60 dni pamiętane przez tydzień. */
 async function biegiDoFormy(env: Env, dzis: string): Promise<F.BiegDoLiczenia[]> {
@@ -952,7 +952,7 @@ async function biegiZGarmina(env: Env, od: string, do_: string): Promise<F.BiegD
     for (const a of l) {
       const typ = a.activityType?.typeKey;
       if (!["running", "trail_running", "track_running"].includes(typ) || !(a.distance >= 3000) || !(a.duration >= 1200) || !/^\d+$/.test(String(a.activityId))) continue;
-      out.push({ id: String(a.activityId), data: String(a.startTimeLocal ?? "").slice(0, 10), teren: typ === "trail_running", km: Math.round(a.distance / 100) / 10 });
+      out.push({ id: String(a.activityId), data: String(a.startTimeLocal ?? "").slice(0, 10), teren: typ === "trail_running", km: Math.round(a.distance / 100) / 10, min: Math.round(Number(a.movingDuration ?? a.duration) / 60) || 0 });
     }
     if (l.length < 100) break;
   }
@@ -997,13 +997,15 @@ export async function formaKrok(env: Env): Promise<void> {
   if (await F.czyscPorcje(env)) return;
   const dzis = dzisW(u.strefa);
   let q = await F.czytajKolejke(env);
-  if (!q || (q.ids.length === 0 && Date.now() - Date.parse(q.kiedy) > 3 * 3600e3)) {
+  if (!q || (q.ids.length === 0 && !q.zm?.length && Date.now() - Date.parse(q.kiedy) > 3 * 3600e3)) {
     // co 3 godziny (albo na prośbę strony) sprawdź nowe biegi i te do ponowienia
-    const [biegi, wyniki] = await Promise.all([biegiDoFormy(env, dzis), F.czytajWyniki(env)]);
+    const [biegi, wyniki, zmJest] = await Promise.all([biegiDoFormy(env, dzis), F.czytajWyniki(env), F.czytajZmeczenie(env)]);
     const brak = biegi.filter((x) => !wyniki.has(x.id));
+    // długie biegi policzone wcześniej, bez rozpisania na godziny (nowe długie liczą się od razu w całości)
+    const zm = biegi.filter((x) => (x.min ?? 0) >= F.DLUGI_MIN && wyniki.has(x.id) && !zmJest[x.id]).sort((a, c) => a.data.localeCompare(c.data));
     const ponow = biegi.filter((x) => { const w = wyniki.get(x.id); return !!w && F.doPonowienia(w); }).slice(0, 5);
     // od najstarszego: każdy bieg na piasku ma już wtedy poziom odniesienia z szosy
-    q = { ids: [...brak, ...ponow].sort((a, c) => a.data.localeCompare(c.data)), kiedy: new Date().toISOString(), wyniki: Object.fromEntries(wyniki) };
+    q = { ids: [...brak, ...ponow].sort((a, c) => a.data.localeCompare(c.data)), kiedy: new Date().toISOString(), wyniki: Object.fromEntries(wyniki), zm, zmPr: q?.zmPr ?? {} };
     await F.zapiszKolejke(env, q);
     return;
   }
@@ -1012,19 +1014,30 @@ export async function formaKrok(env: Env): Promise<void> {
   if (q.dzien !== doba) { q.dzien = doba; q.ile = 0; }
   if ((q.ile ?? 0) >= F.NA_DOBE) return;
   // poprzedni krok: wynik zapisany już przez F.przelicz, tu tylko odczyt i przesunięcie kolejki (bez zapisu)
-  let b: F.BiegDoLiczenia | undefined, proba = 1;
+  let b: F.BiegDoLiczenia | undefined, proba = 1, zmiana = false;
   while ((b = q.ids[0])) {
     const pr = q.wyniki[b.id]?.pr ?? 0; // próby rozpoczęte
     if (pr === 0) { proba = 1; break; } // jeszcze nie liczony
     const w = await F.czytajWynik(env, b.id);
     if (w && (w.pr ?? 1) >= pr) {
       q.wyniki[b.id] = w;
-      if (!F.doPonowienia(w) || pr >= F.MAX_PROB) { q.ids.shift(); continue; }
-    } else if (pr >= F.MAX_PROB) { q.ids.shift(); continue; } // przerwane 3 razy: pomijamy
+      if (!F.doPonowienia(w) || pr >= F.MAX_PROB) { q.ids.shift(); zmiana = true; continue; }
+    } else if (pr >= F.MAX_PROB) { q.ids.shift(); zmiana = true; continue; } // przerwane 3 razy: pomijamy
     proba = pr + 1;
     break;
   }
-  if (!b) { await F.zapiszKolejke(env, q); return; }
+  // kolejka główna pusta: rozpisz na godziny jeden starszy długi bieg (odporność na zmęczenie)
+  let tylkoZm = false;
+  if (!b) {
+    const zmJest = q.zm?.length ? await F.czytajZmeczenie(env) : {};
+    q.zmPr ??= {};
+    while (q.zm?.length && (zmJest[q.zm[0].id] || (q.zmPr[q.zm[0].id] ?? 0) >= 2)) { q.zm.shift(); zmiana = true; }
+    b = q.zm?.[0];
+    // zapis tylko wtedy, gdy coś się zmieniło: pusta kolejka co 5 minut nie kosztuje żadnego zapisu
+    if (!b) { if (zmiana) await F.zapiszKolejke(env, q); return; }
+    q.zmPr[b.id] = (q.zmPr[b.id] ?? 0) + 1;
+    tylkoZm = true;
+  }
   const cfg = await cfgFormy(env, dzis);
   if (!cfg) return;
   const profil = ((await garminGet(env, "/userprofile-service/userprofile/settings").catch(() => null)) as J)?.userData;
@@ -1033,10 +1046,10 @@ export async function formaKrok(env: Env): Promise<void> {
   if (u.wagaPokaz) masa = (await wszystkiePomiary(env, plus(b.data, -60), plus(b.data, 14))).sort((p, r) => Math.abs(dniMiedzy(p.data, b!.data)) - Math.abs(dniMiedzy(r.data, b!.data)))[0]?.kg ?? masa;
   const odn = F.trend(new Map(Object.entries(q.wyniki)), false).filter((p) => p.d <= b!.data).pop()?.tr ?? null;
   // jeden zapis kolejki PRZED liczeniem (numer próby), jeden zapis wyniku po: razem 2 zapisy na bieg
-  q.wyniki[b.id] = { ...(q.wyniki[b.id] ?? { d: b.data, tr: b.teren ? 1 : 0, km: b.km, n: 0, x: null, ps: 0, po: 0, gn: 0, m: 0 }), pr: proba };
+  if (!tylkoZm) q.wyniki[b.id] = { ...(q.wyniki[b.id] ?? { d: b.data, tr: b.teren ? 1 : 0, km: b.km, n: 0, x: null, ps: 0, po: 0, gn: 0, m: 0 }), pr: proba };
   q.ile = (q.ile ?? 0) + 1;
   await F.zapiszKolejke(env, q);
-  await F.przelicz(env, b, cfg, masa, wzrost, odn, proba);
+  await F.przelicz(env, b, cfg, masa, wzrost, odn, proba, tylkoZm);
 }
 
 // ---------- VO2max z Garmina: do porównania kierunku z indeksem formy ----------
@@ -1121,6 +1134,17 @@ async function formaStrona(request: Request, env: Env): Promise<Response> {
   const pytanieBloto = oBloto ? `<form method="post" action="/dziennik" class="card"><input type="hidden" name="csrf" value="${token}"><input type="hidden" name="blotoId" value="${esc(oBloto[0])}"><span class="mono">Bieg w terenie ${dm(oBloto[1].d)}</span><p>Przez 3 dni przed biegiem spadło ok. ${liczba(oBloto[1].r!, 0)} mm deszczu. Było błoto?</p><div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px"><button class="tog" name="bloto" value="0" style="justify-content:center">Nie</button><button class="tog" name="bloto" value="1" style="justify-content:center">Trochę</button><button class="tog" name="bloto" value="2" style="justify-content:center">Dużo</button></div></form>` : "";
   const czynniki = F.wplywy(wyniki, dz).map((c) => `<div><div class="co"><b>${esc(c.nazwa)}</b><span>${c.n < 20 ? `za mało danych: ${c.n} z 20 biegów` : c.pewny ? `wyraźny związek w ${c.n} biegach` : `brak pewnego związku w ${c.n} biegach`}</span></div><span class="hr">${c.n >= 20 && c.pewny ? plusMinus(c.naJednostke) : "—"}</span></div>`).join("");
   const pias = F.piasekZDanych(wyniki);
+  // odporność na zmęczenie: długie biegi godzina po godzinie
+  const zmM = await F.czytajZmeczenie(env);
+  const zmL = Object.entries(zmM).map(([id, z]) => ({ id, z, o: F.odpornosc(z) })).sort((a, b) => a.z.d.localeCompare(b.z.d));
+  const proc = (v: number | null) => (v == null ? "—" : `${plusMinus(v)}%`);
+  const czasH = (min: number) => `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, "0")} min`;
+  const zmWykres = zmL.filter((e) => e.o.x != null).map((e) => ({ d: e.z.d, v: e.o.x }));
+  const zmLista = [...zmL].reverse().slice(0, 10).map(({ z, o }) => `<div><div class="co"><b>${z.tr ? "Teren" : "Szosa"} · ${liczba(z.km)} km · ${czasH(z.min)}</b><span>${esc([dm(z.d), z.x.some((v) => v != null) ? `indeks w kolejnych godzinach: ${z.x.map((v) => (v == null ? "—" : liczba(v))).join(" · ")}` : "", z.g.some((v) => v != null) ? `podejścia: ${z.g.map((v) => (v == null ? "—" : v)).join(" · ")} m/h` : ""].filter(Boolean).join(" · "))}</span></div><span class="hr">${proc(o.x)}${o.g != null ? `<small style="display:block;font-size:12px">podejścia ${proc(o.g)}</small>` : ""}</span></div>`).join("");
+  const kartaZm = `<section class="card"><span class="mono">Odporność na zmęczenie · biegi od 2,5 h</span>
+  ${zmWykres.length >= 2 ? line(zmWykres, { aria: "Zmiana indeksu po 2 godzinach biegu, w procentach", jedn: "%", prog: -5, progL: "−5%" }) : ""}
+  <div class="lista">${zmLista || '<p class="sub">Brak biegów od 2,5 h. Pierwszy długi bieg policzy się sam, w ciągu kilku godzin od zapisu w Garminie.</p>'}</div>
+  <p class="sub">Wyliczenie BIEGapki: o ile procent zmienia się indeks (płaskie odcinki, przy tym samym tętnie) i tempo podejść po 2 godzinach, w porównaniu z pierwszymi dwiema. Bliżej zera znaczy lepiej. Spadek do ok. 5% to znak dobrej bazy tlenowej (Uphill Athlete). „—” znaczy za mało równych odcinków w danej godzinie, co w górach i przy marszu jest normalne.</p></section>`;
   // VO2max z Garmina: ten sam okres co wykres szosy, jeden punkt na tydzień
   const vo2 = await vo2Garmin(env, dzis).catch(() => [] as PunktVo2[]);
   const odVo2 = sz.slice(-60)[0]?.d ?? plus(dzis, -420);
@@ -1146,6 +1170,7 @@ ${kartaVo2}
   <div class="lista">${[...podej].reverse().slice(0, 10).map((x) => `<div><div class="co"><b>${x.g} m/h</b><span>${dm(x.d)} · ${liczba(x.gn / 2, 0)} min pomiaru${x.gn < 40 ? " · wstępny, za krótki" : ""}</span></div></div>`).join("") || '<p class="sub">Brak podejść o nachyleniu od 10%, trwających razem co najmniej 5 minut.</p>'}</div>
   <p class="sub">Przeliczone na to samo tętno${cfg ? ` (${Math.round(cfg.hrSpocz + 0.63 * (cfg.hrMax - cfg.hrSpocz))} bpm)` : ""}. Wiarygodne od 20 minut podejścia.${u.limitHr ? ` Nie przyspieszaj dla wyniku: limit ${u.limitHr} obowiązuje zawsze.` : ""}</p>
 </section>
+${kartaZm}
 <section class="card"><span class="mono">Co przesuwa Twój indeks</span><div class="lista">${czynniki}</div><p class="sub">Czynnik dostanie przelicznik dopiero, gdy związek będzie wyraźny na Twoich danych. Kawę, leki i chorobę wpiszesz w <a href="/dziennik">Dzienniku</a>.</p></section>
 <section class="card"><div style="display:flex;justify-content:space-between"><span class="mono">Bieg</span><span class="mono">indeks</span></div><div class="lista">${lista || '<p class="sub">Jeszcze nic nie policzono.</p>'}</div></section>
 <section class="card"><details><summary>Jak to liczymy i czego to nie mówi</summary><ul>
