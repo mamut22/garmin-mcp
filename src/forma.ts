@@ -440,6 +440,10 @@ export async function zapiszCfg(env: Env, c: Cfg): Promise<void> {
 }
 
 /** Każdy bieg to osobny klucz z wynikiem w metadanych: jedno zapytanie zwraca wszystko. */
+/** Jeden zapisany wynik (odczyt, nie zapis: odczytów darmowy KV ma 100 razy więcej). */
+export async function czytajWynik(env: Env, id: string): Promise<Wynik | null> {
+  return (await env.OAUTH_KV.getWithMetadata<Wynik>(PREFIKS + id)).metadata ?? null;
+}
 export async function czytajWyniki(env: Env): Promise<Map<string, Wynik>> {
   const m = new Map<string, Wynik>();
   let cursor: string | undefined;
@@ -472,8 +476,7 @@ export async function przelicz(env: Env, b: BiegDoLiczenia, cfg: Cfg, masa: numb
     await env.OAUTH_KV.put(PREFIKS + b.id, "1", { metadata: w });
     return w;
   };
-  // znacznik przed obliczeniami: gdyby Cloudflare je przerwał, bieg nie zablokuje kolejki (najwyżej 3 próby)
-  await blad(`obliczenia przerwane (próba ${proba} z 3)`);
+  // bez znacznika przed obliczeniami: próbę zapisuje kolejka (oszczędność zapisów w darmowym KV)
   try {
     const z = czytajFit(await rozpakujFit(await garminBajty(env, `/download-service/files/activity/${b.id}`)));
     let laMin = 90, laMax = -90, loMin = 180, loMax = -180, sLa = 0, sLo = 0, ile = 0;
@@ -570,7 +573,9 @@ export function piasekZDanych(wyniki: Map<string, Wynik>): { wsp: number; ile: n
 
 export const KOLEJKA_KEY = "forma:kolejka";
 export const MAX_PROB = 3;
-export interface Kolejka { ids: BiegDoLiczenia[]; kiedy: string; wyniki: Record<string, Wynik> }
+export interface Kolejka { ids: BiegDoLiczenia[]; kiedy: string; wyniki: Record<string, Wynik>; dzien?: string; ile?: number }
+/** Najwyżej tyle biegów na dobę (ok. 2 zapisy na bieg; darmowy KV: 1000 zapisów na dobę na całe konto). */
+export const NA_DOBE = 100;
 
 export async function czytajKolejke(env: Env): Promise<Kolejka | null> {
   return env.OAUTH_KV.get<Kolejka>(KOLEJKA_KEY, "json");

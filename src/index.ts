@@ -33,13 +33,36 @@ function getProvider(origin: string): OAuthProvider<Env> {
   return provider;
 }
 
+/**
+ * Darmowy Cloudflare KV: 1000 zapisów na dobę. Po przekroczeniu zapis rzuca błąd i padała cała strona.
+ * Przy przeglądaniu (GET) i w tle zapis ponad limit tylko się pomija: strona działa, a pamięć podręczna
+ * (np. token Garmina) po prostu się nie odświeży. Przy wysyłaniu formularzy (POST) błąd zostaje widoczny.
+ */
+function odpornyKV(env: Env): Env {
+  const kv = env.OAUTH_KV;
+  const pomin = (e: unknown) => {
+    if (/limit exceeded/i.test(String((e as Error)?.message ?? e))) { console.warn("KV: limit zapisów, pomijam", String(e)); return; }
+    throw e;
+  };
+  const owiniety = new Proxy(kv, {
+    get(t, p) {
+      if (p === "put" || p === "delete") return (...a: unknown[]) => (t[p] as (...x: unknown[]) => Promise<void>).apply(t, a).catch(pomin);
+      const v = Reflect.get(t, p);
+      return typeof v === "function" ? v.bind(t) : v;
+    },
+  });
+  return { ...env, OAUTH_KV: owiniety };
+}
+
 export default {
   fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
-    return getProvider(publicOrigin(request, env)).fetch(request, env, ctx);
+    const e = request.method === "GET" || request.method === "HEAD" ? odpornyKV(env) : env;
+    return getProvider(publicOrigin(request, e)).fetch(request, e, ctx);
   },
   // Poniedziałek rano: trener układa plan na nowy tydzień (wymaga klucza Claude API).
-  // Co minutę: jeden bieg indeksu formy liczony w tle.
-  scheduled(event: ScheduledController, env: Env, ctx: ExecutionContext): void {
+  // Co 5 minut: jeden bieg indeksu formy liczony w tle (najwyżej 100 na dobę).
+  scheduled(event: ScheduledController, rawEnv: Env, ctx: ExecutionContext): void {
+    const env = odpornyKV(rawEnv);
     if (event.cron === "5 3 * * 1") ctx.waitUntil(generujPlanTygodnia(env, true).then(() => undefined));
     else ctx.waitUntil(formaKrok(env).catch((e) => console.error("forma w tle", e)));
   },

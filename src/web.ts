@@ -1011,26 +1011,36 @@ export async function formaKrok(env: Env): Promise<void> {
     await F.zapiszKolejke(env, q);
     return;
   }
-  const b = q.ids[0];
-  if (!b) return;
-  const proba = (q.wyniki[b.id]?.pr ?? 0) + 1;
+  // dzienny limit: darmowy Cloudflare KV ma 1000 zapisów na dobę na całe konto (oba profile razem)
+  const doba = new Date().toISOString().slice(0, 10);
+  if (q.dzien !== doba) { q.dzien = doba; q.ile = 0; }
+  if ((q.ile ?? 0) >= F.NA_DOBE) return;
+  // poprzedni krok: wynik zapisany już przez F.przelicz, tu tylko odczyt i przesunięcie kolejki (bez zapisu)
+  let b: F.BiegDoLiczenia | undefined, proba = 1;
+  while ((b = q.ids[0])) {
+    const pr = q.wyniki[b.id]?.pr ?? 0; // próby rozpoczęte
+    if (pr === 0) { proba = 1; break; } // jeszcze nie liczony
+    const w = await F.czytajWynik(env, b.id);
+    if (w && (w.pr ?? 1) >= pr) {
+      q.wyniki[b.id] = w;
+      if (!F.doPonowienia(w) || pr >= F.MAX_PROB) { q.ids.shift(); continue; }
+    } else if (pr >= F.MAX_PROB) { q.ids.shift(); continue; } // przerwane 3 razy: pomijamy
+    proba = pr + 1;
+    break;
+  }
+  if (!b) { await F.zapiszKolejke(env, q); return; }
   const cfg = await cfgFormy(env, dzis);
   if (!cfg) return;
-  if (proba > F.MAX_PROB) {
-    q.ids.shift();
-  } else {
-    const profil = ((await garminGet(env, "/userprofile-service/userprofile/settings").catch(() => null)) as J)?.userData;
-    const wzrost = Number(profil?.height) >= 120 && Number(profil?.height) <= 230 ? Number(profil.height) : 175;
-    let masa = Number(profil?.weight) > 1000 ? Number(profil.weight) / 1000 : Number(profil?.weight) || 75;
-    if (u.wagaPokaz) masa = (await wszystkiePomiary(env, plus(b.data, -60), plus(b.data, 14))).sort((p, r) => Math.abs(dniMiedzy(p.data, b.data)) - Math.abs(dniMiedzy(r.data, b.data)))[0]?.kg ?? masa;
-    const odn = F.trend(new Map(Object.entries(q.wyniki)), false).filter((p) => p.d <= b.data).pop()?.tr ?? null;
-    // próba zapisana w kolejce przed liczeniem: przerwanie przez Cloudflare nie zapętli kolejki
-    q.wyniki[b.id] = { ...(q.wyniki[b.id] ?? { d: b.data, tr: b.teren ? 1 : 0, km: b.km, n: 0, x: null, ps: 0, po: 0, gn: 0, m: 0 }), pr: proba };
-    const w = await F.przelicz(env, b, cfg, masa, wzrost, odn, proba);
-    q.wyniki[b.id] = w;
-    if (!F.doPonowienia(w) || proba >= F.MAX_PROB) q.ids.shift();
-  }
+  const profil = ((await garminGet(env, "/userprofile-service/userprofile/settings").catch(() => null)) as J)?.userData;
+  const wzrost = Number(profil?.height) >= 120 && Number(profil?.height) <= 230 ? Number(profil.height) : 175;
+  let masa = Number(profil?.weight) > 1000 ? Number(profil.weight) / 1000 : Number(profil?.weight) || 75;
+  if (u.wagaPokaz) masa = (await wszystkiePomiary(env, plus(b.data, -60), plus(b.data, 14))).sort((p, r) => Math.abs(dniMiedzy(p.data, b!.data)) - Math.abs(dniMiedzy(r.data, b!.data)))[0]?.kg ?? masa;
+  const odn = F.trend(new Map(Object.entries(q.wyniki)), false).filter((p) => p.d <= b!.data).pop()?.tr ?? null;
+  // jeden zapis kolejki PRZED liczeniem (numer próby), jeden zapis wyniku po: razem 2 zapisy na bieg
+  q.wyniki[b.id] = { ...(q.wyniki[b.id] ?? { d: b.data, tr: b.teren ? 1 : 0, km: b.km, n: 0, x: null, ps: 0, po: 0, gn: 0, m: 0 }), pr: proba };
+  q.ile = (q.ile ?? 0) + 1;
   await F.zapiszKolejke(env, q);
+  await F.przelicz(env, b, cfg, masa, wzrost, odn, proba);
 }
 
 async function kafelFormy(env: Env): Promise<string> {
@@ -1083,7 +1093,7 @@ async function formaStrona(request: Request, env: Env): Promise<Response> {
   const pytanieBloto = oBloto ? `<form method="post" action="/dziennik" class="card"><input type="hidden" name="csrf" value="${token}"><input type="hidden" name="blotoId" value="${esc(oBloto[0])}"><span class="mono">Bieg w terenie ${dm(oBloto[1].d)}</span><p>Przez 3 dni przed biegiem spadło ok. ${liczba(oBloto[1].r!, 0)} mm deszczu. Było błoto?</p><div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px"><button class="tog" name="bloto" value="0" style="justify-content:center">Nie</button><button class="tog" name="bloto" value="1" style="justify-content:center">Trochę</button><button class="tog" name="bloto" value="2" style="justify-content:center">Dużo</button></div></form>` : "";
   const czynniki = F.wplywy(wyniki, dz).map((c) => `<div><div class="co"><b>${esc(c.nazwa)}</b><span>${c.n < 20 ? `za mało danych: ${c.n} z 20 biegów` : c.pewny ? `wyraźny związek w ${c.n} biegach` : `brak pewnego związku w ${c.n} biegach`}</span></div><span class="hr">${c.n >= 20 && c.pewny ? plusMinus(c.naJednostke) : "—"}</span></div>`).join("");
   const pias = F.piasekZDanych(wyniki);
-  const tresc = `${info ? `<p class="note">${esc(info)}</p>` : ""}${czeka && !info ? `<p class="note"><b>Liczę biegi w tle: zostało ${czeka}</b> (jeden na minutę, ok. ${czeka < 60 ? `${czeka} min` : `${liczba(czeka / 60)} h`}). Nie musisz trzymać otwartej strony: policzone wyniki zostają zapisane na stałe.</p>` : ""}
+  const tresc = `${info ? `<p class="note">${esc(info)}</p>` : ""}${czeka && !info ? `<p class="note"><b>Liczę biegi w tle: zostało ${czeka}</b> (jeden co 5 minut, najwyżej ${F.NA_DOBE} na dobę, ok. ${czeka <= F.NA_DOBE ? `${liczba(czeka / 12)} h` : `${Math.ceil(czeka / F.NA_DOBE)} doby`}). Nie musisz trzymać otwartej strony: policzone wyniki zostają zapisane na stałe.</p>` : ""}
 ${pytanieBloto}
 <div class="kafle">${karta("Szosa", sz)}${karta("Teren", te)}</div>
 <section class="card"><span class="mono">Trend na szosie</span>${wykres(sz, "Trend indeksu formy na szosie")}</section>
@@ -1109,7 +1119,7 @@ ${pytanieBloto}
 <p class="sub">Pogoda: Open-Meteo.com (CC BY 4.0). Mapa: © autorzy OpenStreetMap (ODbL).</p>
 <form method="post" action="/forma/licz"><input type="hidden" name="csrf" value="${token}"><button type="submit" class="drugi">Przelicz wszystko od nowa</button></form></section>`;
   const res = await strona(env, "BIEGapka · forma", glowka, tresc);
-  if (czeka && !info) res.headers.set("Refresh", "60"); // tylko podgląd postępu, liczenie idzie w tle
+  if (czeka && !info) res.headers.set("Refresh", "300"); // tylko podgląd postępu, liczenie idzie w tle
   return res;
 }
 
