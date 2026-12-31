@@ -55,6 +55,8 @@ export interface Wynik {
   po: number; // pominięte odcinki (sypki piasek)
   g?: number | null; // podejścia: m w górę na godzinę przy tętnie odniesienia
   gn: number; // podejścia: liczba odcinków 30 s
+  zb?: number | null; // zbiegi od 10%: metry w dół na godzinę (bez przeliczania na tętno)
+  zbn?: number; // zbiegi: liczba odcinków 30 s
   dr?: number | null; // zmiana indeksu w drugiej połowie, %
   t?: number | null; // temperatura
   w?: number | null; // wiatr m/s
@@ -204,7 +206,7 @@ export function wspNachylenia(i: number, marsz: boolean): number {
 export type Pierscien = [number, number][]; // [lat, lon]
 export interface Dodatki { teren: boolean; masa: number; wzrostCm: number; pogoda: Pogoda | null; plaze: Pierscien[] | null; odniesienie: number | null; pelny?: boolean }
 /** Długi bieg godzina po godzinie: indeks i podejścia (null = za mało odcinków w tej godzinie). */
-export interface Godziny { x: (number | null)[]; g: (number | null)[] }
+export interface Godziny { x: (number | null)[]; g: (number | null)[]; z?: (number | null)[] }
 const CZAS_PELNY = 12 * 3600; // odporność na zmęczenie: do 12 h biegu
 export const DLUGI_MIN = 150; // od 2,5 h liczymy odporność na zmęczenie
 
@@ -302,7 +304,7 @@ export function policzBieg(z: Zapis, cfg: Cfg, o: Dodatki): Omit<Wynik, "d" | "k
   const rez = cfg.hrMax - cfg.hrSpocz;
   const wyn: { s: number; x: number; ps: number; xs: number }[] = [], gora: number[] = [];
   // odporność na zmęczenie: te same odcinki i przeliczenia, ale bez limitu 2 h, osobno dla każdej godziny
-  const hx: number[][] = [], hg: number[][] = [];
+  const hx: number[][] = [], hg: number[][] = [], hz: number[][] = [], dol: number[] = [];
   const doGodz = (t: number[][], s: number, v: number) => { const k = Math.floor(s / 3600); (t[k] ??= []).push(v); };
   for (let s = 600; s + 30 <= N; s += 30) {
     let sh = 0, sy = 0, sys = 0, sg = 0, sw = 0, svz = 0, sp = 0, vmin = 9, vm30 = 9, zl = 0, gt = 0, mr = 0;
@@ -311,10 +313,18 @@ export function policzBieg(z: Zapis, cfg: Cfg, o: Dodatki): Omit<Wynik, "d" | "k
     if (zl) continue;
     const hr = sh / 30, f = (hr - cfg.hrSpocz) / rez, wm = sw / 30;
     // podejścia: nachylenie od 10%, przeliczone na 63% rezerwy tętna
-    if (gt / 30 >= 0.1 && vm30 > 0.4 && f >= 0.52 && f <= 0.76) {
-      const gm = ((svz / 30) * 3600 * 0.63) / f;
+    // warunek ruchu w pionie, nie w poziomie: na bardzo stromym podejściu marsz bywa wolniejszy niż 0,4 m/s
+    const vzs = svz / 30;
+    if (gt / 30 >= 0.1 && vzs >= 0.05 && vm30 > 0.15 && f >= 0.52 && f <= 0.76) {
+      const gm = (vzs * 3600 * 0.63) / f;
       if (s < CZAS_ZAPISU) gora.push(gm);
       if (o.pelny) doGodz(hg, s, gm);
+    }
+    // zbiegi: nachylenie od -10%, ciągły ruch; bez tętna, bo na zbiegu nie odpowiada wysiłkowi
+    if (gt / 30 <= -0.1 && vzs <= -0.05 && vm30 > 0.3) {
+      const zm = -vzs * 3600;
+      if (s < CZAS_ZAPISU) dol.push(zm);
+      if (o.pelny) doGodz(hz, s, zm);
     }
     // indeks tylko z biegu po łagodnym terenie: marsz i strome odcinki zaniżały go o 10–30%
     if (vmin < 0.7 || mr > 4 || f < OKNO.od || f > OKNO.do || sg / 30 < -0.05 || sg / 30 > 0.08) continue;
@@ -344,7 +354,10 @@ export function policzBieg(z: Zapis, cfg: Cfg, o: Dodatki): Omit<Wynik, "d" | "k
     g: gora.length >= MIN_OKIEN ? Math.round(mediana(gora)!) : null,
     gn: gora.length,
     dr: uzyte.length >= 40 && a && b ? r1((100 * (b - a)) / a) : null,
+    zb: dol.length >= MIN_OKIEN ? Math.round(mediana(dol)!) : null,
+    zbn: dol.length,
     ...(o.pelny ? { godz: {
+      z: Array.from({ length: Math.ceil(N / 3600) }, (_, k) => (hz[k]?.length ?? 0) >= MIN_OKIEN ? Math.round(mediana(hz[k])!) : null),
       x: Array.from({ length: Math.ceil(N / 3600) }, (_, k) => (hx[k]?.length ?? 0) >= MIN_OKIEN ? r1(mediana(hx[k])! * kw) : null),
       g: Array.from({ length: Math.ceil(N / 3600) }, (_, k) => (hg[k]?.length ?? 0) >= MIN_OKIEN ? Math.round(mediana(hg[k])!) : null),
     } } : {}),
@@ -354,7 +367,7 @@ export function policzBieg(z: Zapis, cfg: Cfg, o: Dodatki): Omit<Wynik, "d" | "k
 // ---------- odporność na zmęczenie (długie biegi) ----------
 
 export const ZM_KEY = "forma:zmeczenie";
-export interface Zm { d: string; km: number; min: number; tr: 0 | 1; x: (number | null)[]; g: (number | null)[] }
+export interface Zm { d: string; km: number; min: number; tr: 0 | 1; x: (number | null)[]; g: (number | null)[]; z?: (number | null)[] }
 export async function czytajZmeczenie(env: Env): Promise<Record<string, Zm>> {
   return (await env.OAUTH_KV.get<Record<string, Zm>>(ZM_KEY, "json")) ?? {};
 }
@@ -364,12 +377,12 @@ async function zapiszZmeczenie(env: Env, id: string, z: Zm): Promise<void> {
   await env.OAUTH_KV.put(ZM_KEY, JSON.stringify(m));
 }
 /** Zmiana po 2 h względem pierwszych 2 h, w %: indeks (płaskie, przy stałym tętnie) i podejścia. */
-export function odpornosc(z: Zm): { x: number | null; g: number | null } {
+export function odpornosc(z: Zm): { x: number | null; g: number | null; z: number | null } {
   const zm = (l: (number | null)[]) => {
     const a = mediana(l.slice(0, 2).filter((v): v is number => v != null)), b = mediana(l.slice(2).filter((v): v is number => v != null));
     return a && b ? Math.round((1000 * (b - a)) / a) / 10 : null;
   };
-  return { x: zm(z.x), g: zm(z.g) };
+  return { x: zm(z.x), g: zm(z.g), z: zm(z.z ?? []) };
 }
 
 /** Współrzędna co 10 s (najbliższa próbka do 5 s), bez interpolacji przez przerwy. */
@@ -659,6 +672,7 @@ export function podsumowanieFormy(m: Map<string, Wynik>, cfg: Cfg | null, dz: Dz
     trendSzosa: trend(m, false, dz).slice(-12).map((p) => ({ data: p.d, bieg: p.x, trend: p.tr })),
     trendTeren: trend(m, true, dz).slice(-12).map((p) => ({ data: p.d, bieg: p.x, trend: p.tr })),
     podejscia: w.filter((x) => x.g != null).slice(-8).map((x) => ({ data: x.d, metrowWGoreNaGodzine: x.g, minutPomiaru: x.gn / 2, wiarygodne: x.gn >= 40 })),
+    zbiegi: { opis: "Nachylenie od -10%, ciągły ruch, metry w dół na godzinę; bez przeliczania na tętno.", biegi: w.filter((x) => x.zb != null).slice(-8).map((x) => ({ data: x.d, metrowWDolNaGodzine: x.zb, minutPomiaru: (x.zbn ?? 0) / 2, wiarygodne: (x.zbn ?? 0) >= 40 })) },
     przelicznikPiasku: { uzywany: WSP.piasek, zDanych: piasekZDanych(m) },
     czynniki: wplywy(m, dz),
   };

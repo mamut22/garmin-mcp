@@ -1004,8 +1004,11 @@ export async function formaKrok(env: Env): Promise<void> {
     // długie biegi policzone wcześniej, bez rozpisania na godziny (nowe długie liczą się od razu w całości)
     const zm = biegi.filter((x) => (x.min ?? 0) >= F.DLUGI_MIN && wyniki.has(x.id) && !zmJest[x.id]).sort((a, c) => a.data.localeCompare(c.data));
     const ponow = biegi.filter((x) => { const w = wyniki.get(x.id); return !!w && F.doPonowienia(w); }).slice(0, 5);
+    // biegi w terenie policzone przed dodaniem zbiegów: jeden raz od nowa (najwyżej 100 na dobę, ok. 2 zapisy na bieg)
+    const uzup = biegi.filter((x) => { const w = wyniki.get(x.id); return !!w && w.tr === 1 && w.zb === undefined && !w.e && !ponow.includes(x); });
+    for (const x of uzup) wyniki.set(x.id, { ...wyniki.get(x.id)!, pr: 0 });
     // od najstarszego: każdy bieg na piasku ma już wtedy poziom odniesienia z szosy
-    q = { ids: [...brak, ...ponow].sort((a, c) => a.data.localeCompare(c.data)), kiedy: new Date().toISOString(), wyniki: Object.fromEntries(wyniki), zm, zmPr: q?.zmPr ?? {} };
+    q = { ids: [...brak, ...uzup, ...ponow].sort((a, c) => a.data.localeCompare(c.data)), kiedy: new Date().toISOString(), wyniki: Object.fromEntries(wyniki), zm, zmPr: q?.zmPr ?? {} };
     await F.zapiszKolejke(env, q);
     return;
   }
@@ -1140,11 +1143,15 @@ async function formaStrona(request: Request, env: Env): Promise<Response> {
   const proc = (v: number | null) => (v == null ? "—" : `${plusMinus(v)}%`);
   const czasH = (min: number) => `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, "0")} min`;
   const zmWykres = zmL.filter((e) => e.o.x != null).map((e) => ({ d: e.z.d, v: e.o.x }));
-  const zmLista = [...zmL].reverse().slice(0, 10).map(({ z, o }) => `<div><div class="co"><b>${z.tr ? "Teren" : "Szosa"} · ${liczba(z.km)} km · ${czasH(z.min)}</b><span>${esc([dm(z.d), z.x.some((v) => v != null) ? `indeks w kolejnych godzinach: ${z.x.map((v) => (v == null ? "—" : liczba(v))).join(" · ")}` : "", z.g.some((v) => v != null) ? `podejścia: ${z.g.map((v) => (v == null ? "—" : v)).join(" · ")} m/h` : ""].filter(Boolean).join(" · "))}</span></div><span class="hr">${proc(o.x)}${o.g != null ? `<small style="display:block;font-size:12px">podejścia ${proc(o.g)}</small>` : ""}</span></div>`).join("");
+  const zmLista = [...zmL].reverse().slice(0, 10).map(({ z, o }) => `<div><div class="co"><b>${z.tr ? "Teren" : "Szosa"} · ${liczba(z.km)} km · ${czasH(z.min)}</b><span>${esc([dm(z.d), z.x.some((v) => v != null) ? `indeks w kolejnych godzinach: ${z.x.map((v) => (v == null ? "—" : liczba(v))).join(" · ")}` : "", z.g.some((v) => v != null) ? `podejścia: ${z.g.map((v) => (v == null ? "—" : v)).join(" · ")} m/h` : "", z.z?.some((v) => v != null) ? `zbiegi: ${z.z.map((v) => (v == null ? "—" : v)).join(" · ")} m/h` : ""].filter(Boolean).join(" · "))}</span></div><span class="hr">${proc(o.x)}${o.g != null ? `<small style="display:block;font-size:12px">podejścia ${proc(o.g)}</small>` : ""}${o.z != null ? `<small style="display:block;font-size:12px">zbiegi ${proc(o.z)}</small>` : ""}</span></div>`).join("");
+  const zbiegi = w.filter((x) => x.zb != null);
+  const kartaZb = `<section class="card"><span class="mono">Zbiegi · metry w dół na godzinę</span>
+  <div class="lista">${[...zbiegi].reverse().slice(0, 10).map((x) => `<div><div class="co"><b>${x.zb} m/h</b><span>${dm(x.d)} · ${liczba((x.zbn ?? 0) / 2, 0)} min pomiaru${(x.zbn ?? 0) < 40 ? " · wstępny, za krótki" : ""}</span></div></div>`).join("") || '<p class="sub">Brak zbiegów o nachyleniu od 10%, trwających razem co najmniej 5 minut. Starsze biegi w terenie doliczą się w tle.</p>'}</div>
+  <p class="sub">Liczony jest ciągły ruch w dół, bez postojów. Bez przeliczania na tętno, bo na zbiegu nie mówi ono o wysiłku. Wynik zależy też od techniki, nawierzchni i odwagi, więc najlepiej porównywać te same zbiegi.</p></section>`;
   const kartaZm = `<section class="card"><span class="mono">Odporność na zmęczenie · biegi od 2,5 h</span>
   ${zmWykres.length >= 2 ? line(zmWykres, { aria: "Zmiana indeksu po 2 godzinach biegu, w procentach", jedn: "%", prog: -5, progL: "−5%" }) : ""}
   <div class="lista">${zmLista || '<p class="sub">Brak biegów od 2,5 h. Pierwszy długi bieg policzy się sam, w ciągu kilku godzin od zapisu w Garminie.</p>'}</div>
-  <p class="sub">Wyliczenie BIEGapki: o ile procent zmienia się indeks (płaskie odcinki, przy tym samym tętnie) i tempo podejść po 2 godzinach, w porównaniu z pierwszymi dwiema. Bliżej zera znaczy lepiej. Spadek do ok. 5% to znak dobrej bazy tlenowej (Uphill Athlete). „—” znaczy za mało równych odcinków w danej godzinie, co w górach i przy marszu jest normalne.</p></section>`;
+  <p class="sub">Wyliczenie BIEGapki: o ile procent zmienia się indeks (płaskie odcinki, przy tym samym tętnie), tempo podejść i zbiegów po 2 godzinach, w porównaniu z pierwszymi dwiema. Bliżej zera znaczy lepiej. Spadek do ok. 5% to znak dobrej bazy tlenowej (Uphill Athlete). „—” znaczy za mało równych odcinków w danej godzinie, co w górach i przy marszu jest normalne.</p></section>`;
   // VO2max z Garmina: ten sam okres co wykres szosy, jeden punkt na tydzień
   const vo2 = await vo2Garmin(env, dzis).catch(() => [] as PunktVo2[]);
   const odVo2 = sz.slice(-60)[0]?.d ?? plus(dzis, -420);
@@ -1170,6 +1177,7 @@ ${kartaVo2}
   <div class="lista">${[...podej].reverse().slice(0, 10).map((x) => `<div><div class="co"><b>${x.g} m/h</b><span>${dm(x.d)} · ${liczba(x.gn / 2, 0)} min pomiaru${x.gn < 40 ? " · wstępny, za krótki" : ""}</span></div></div>`).join("") || '<p class="sub">Brak podejść o nachyleniu od 10%, trwających razem co najmniej 5 minut.</p>'}</div>
   <p class="sub">Przeliczone na to samo tętno${cfg ? ` (${Math.round(cfg.hrSpocz + 0.63 * (cfg.hrMax - cfg.hrSpocz))} bpm)` : ""}. Wiarygodne od 20 minut podejścia.${u.limitHr ? ` Nie przyspieszaj dla wyniku: limit ${u.limitHr} obowiązuje zawsze.` : ""}</p>
 </section>
+${kartaZb}
 ${kartaZm}
 <section class="card"><span class="mono">Co przesuwa Twój indeks</span><div class="lista">${czynniki}</div><p class="sub">Czynnik dostanie przelicznik dopiero, gdy związek będzie wyraźny na Twoich danych. Kawę, leki i chorobę wpiszesz w <a href="/dziennik">Dzienniku</a>.</p></section>
 <section class="card"><div style="display:flex;justify-content:space-between"><span class="mono">Bieg</span><span class="mono">indeks</span></div><div class="lista">${lista || '<p class="sub">Jeszcze nic nie policzono.</p>'}</div></section>
