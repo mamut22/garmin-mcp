@@ -60,7 +60,7 @@ export default {
     return getProvider(publicOrigin(request, e)).fetch(request, e, ctx);
   },
   // Poniedziałek rano: trener układa plan na nowy tydzień (wymaga klucza Claude API).
-  // Co 5 minut: jeden bieg indeksu formy liczony w tle (najwyżej 100 na dobę).
+  // Co 15 minut: jeden bieg indeksu formy liczony w tle (najwyżej 96 na dobę).
   scheduled(event: ScheduledController, rawEnv: Env, ctx: ExecutionContext): void {
     const env = odpornyKV(rawEnv);
     if (event.cron === "5 3 * * 1") ctx.waitUntil(generujPlanTygodnia(env, true).then(() => undefined));

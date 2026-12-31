@@ -239,7 +239,7 @@ export function naPlazy(la: number, lo: number, plaze: Pierscien[], bufor: numbe
 
 /** Cały bieg → indeks, podejścia, udział piasku. Czyste obliczenia, bez sieci. */
 export function policzBieg(z: Zapis, cfg: Cfg, o: Dodatki): Omit<Wynik, "d" | "km" | "e"> & { godz?: Godziny } {
-  const pusty = { tr: (o.teren ? 1 : 0) as 0 | 1, n: 0, x: null, ps: 0, po: 0, gn: 0, t: o.pogoda?.temp ?? null, w: o.pogoda?.wiatr ?? null, r: o.pogoda?.deszcz72 ?? null, sn: o.pogoda?.snieg ?? null, m: (o.plaze ? 1 : 0) as 0 | 1 };
+  const pusty = { tr: (o.teren ? 1 : 0) as 0 | 1, n: 0, x: null, ps: 0, po: 0, gn: 0, zh: null, zhm: null, zhl: null, t: o.pogoda?.temp ?? null, w: o.pogoda?.wiatr ?? null, r: o.pogoda?.deszcz72 ?? null, sn: o.pogoda?.snieg ?? null, m: (o.plaze ? 1 : 0) as 0 | 1 };
   if (z.n < 300) return pusty;
   // siatka co 1 s
   const N = Math.min(Math.round(z.t[z.n - 1] - z.t[0]) + 1, o.pelny ? CZAS_PELNY : CZAS_ZAPISU);
@@ -649,11 +649,11 @@ export function piasekZDanych(wyniki: Map<string, Wynik>): { wsp: number; ile: n
   return xs.length ? { wsp: Math.round(100 * mediana(xs)!) / 100, ile: xs.length } : null;
 }
 
-// ---------- kolejka liczenia w tle (cron co minutę, jeden bieg na wywołanie) ----------
+// ---------- kolejka liczenia w tle (cron co 15 minut, jeden bieg na wywołanie) ----------
 
 export const KOLEJKA_KEY = "forma:kolejka";
 export const MAX_PROB = 3;
-export interface Kolejka { ids: BiegDoLiczenia[]; kiedy: string; wyniki: Record<string, Wynik>; dzien?: string; ile?: number; zm?: BiegDoLiczenia[]; zmPr?: Record<string, number>; od?: BiegDoLiczenia[]; odH?: string }
+export interface Kolejka { ids: BiegDoLiczenia[]; kiedy: string; wyniki: Record<string, Wynik>; dzien?: string; ile?: number; zm?: BiegDoLiczenia[]; zmPr?: Record<string, number>; od?: BiegDoLiczenia[]; odH?: string; profil?: { d: string; wzrost: number; masa: number } }
 /** Najwyżej tyle biegów na dobę (ok. 2 zapisy na bieg; darmowy KV: 1000 zapisów na dobę na całe konto). */
 export const NA_DOBE = 100;
 
@@ -665,24 +665,6 @@ export async function zapiszKolejke(env: Env, k: Kolejka): Promise<void> {
 }
 /** Bieg do ponowienia: błąd albo brak mapy, mniej niż 3 próby. */
 export const doPonowienia = (w: Wynik) => (w.pr ?? 1) < MAX_PROB && (!!w.e || w.mb === 1);
-
-const CZYSC_KEY = "forma:czysc";
-/** Zleca usunięcie wyników i zapamiętanych tętn: potem wszystko liczy się od nowa. */
-export async function wyczysc(env: Env): Promise<void> {
-  await env.OAUTH_KV.put(CZYSC_KEY, JSON.stringify([...(await czytajWyniki(env)).keys()]), { expirationTtl: 86400 });
-  await env.OAUTH_KV.delete(CFG_KEY);
-  await env.OAUTH_KV.delete(KOLEJKA_KEY);
-}
-/** Usuwa porcję zleconych wyników (darmowy Cloudflare: do 50 operacji na żądanie). Zwraca, czy zostało coś jeszcze. */
-export async function czyscPorcje(env: Env): Promise<boolean> {
-  const l = await env.OAUTH_KV.get<string[]>(CZYSC_KEY, "json");
-  if (!l) return false;
-  await Promise.all(l.slice(0, 40).map((k) => env.OAUTH_KV.delete(PREFIKS + k)));
-  const reszta = l.slice(40);
-  if (reszta.length) await env.OAUTH_KV.put(CZYSC_KEY, JSON.stringify(reszta), { expirationTtl: 86400 });
-  else await env.OAUTH_KV.delete(CZYSC_KEY);
-  return reszta.length > 0;
-}
 
 export const OPIS_METODY = "Indeks formy to wydolność tlenowa widoczna w spokojnym biegu: ile tlenu kosztuje Twoje tempo przy stałym tętnie (ok. 65% rezerwy tętna), przeliczone na warunki porównywalne (płasko, bez wiatru, twarde podłoże, nisko). Rośnie, gdy przy tym samym tętnie biegniesz szybciej. To szacunek w punktach, nie pomiar VO2max i nie wartość porównywalna z Garminem ani z innymi osobami. Znaczenie ma zmiana trendu: pojedynczy bieg waha się o ok. 2–4 pkt. Szosa i teren mają osobne trendy.";
 

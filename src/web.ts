@@ -692,12 +692,23 @@ function line(rows: { d: string; v: number | null }[], opt: { pas?: [number, num
 // ---------- panel ----------
 
 /** Wspólne pobranie i przeliczenie dla stron z danymi Garmina; przy błędzie gotowa strona z komunikatem. */
-async function dane(env: Env): Promise<{ u: Ustawienia; dzis: string; d: Awaited<ReturnType<typeof pobierz>>; w: ReturnType<typeof policz>; chory: string | null } | Response> {
+const POBRANE_KEY = "biegapka:pobrane";
+const POBRANE_MS = 58 * 60_000; // zegarek pyta co 15 minut: co czwarte pytanie pobiera nowe dane
+/** Dane Garmina dla tarczy, pamiętane przez godzinę. Strony www zawsze pobierają świeże. */
+async function pobierzDlaTarczy(env: Env, dzis: string): Promise<Awaited<ReturnType<typeof pobierz>>> {
+  const c = await env.OAUTH_KV.get<{ dzis: string; kiedy: number; d: Awaited<ReturnType<typeof pobierz>> }>(POBRANE_KEY, "json");
+  if (c && c.dzis === dzis && Date.now() - c.kiedy < POBRANE_MS) return c.d;
+  const d = await pobierz(env, dzis);
+  await env.OAUTH_KV.put(POBRANE_KEY, JSON.stringify({ dzis, kiedy: Date.now(), d }), { expirationTtl: 2 * 3600 });
+  return d;
+}
+
+async function dane(env: Env, tarcza = false): Promise<{ u: Ustawienia; dzis: string; d: Awaited<ReturnType<typeof pobierz>>; w: ReturnType<typeof policz>; chory: string | null } | Response> {
   const u = await readSettings(env);
   if (!u.bieg || !u.dataStartu) return redirect("/ustawienia");
   const dzis = dzisW(u.strefa);
   try {
-    const d = await pobierz(env, dzis);
+    const d = tarcza ? await pobierzDlaTarczy(env, dzis) : await pobierz(env, dzis);
     const w = policz(u, dzis, d);
     const chory = D.powodChoroby(await D.czytaj(env), dzis);
     if (chory) w.powody.unshift(chory);
@@ -994,20 +1005,19 @@ async function formaLicz(_request: Request, _env: Env): Promise<Response> {
 }
 
 /**
- * Jeden krok liczenia formy w tle (cron co minutę). Darmowy Cloudflare daje mało czasu procesora,
+ * Jeden krok liczenia formy w tle (cron co 15 minut). Darmowy Cloudflare daje mało czasu procesora,
  * więc jeden bieg na wywołanie; strona nie musi być otwarta.
  */
 export async function formaKrok(env: Env): Promise<void> {
   const u = await readSettings(env);
   if (!u.formaPokaz || !u.bieg) return;
-  if (await F.czyscPorcje(env)) return;
   const dzis = dzisW(u.strefa);
   let q = await F.czytajKolejke(env);
   const odLista = O.parseOdcinki(u.odcinkiTxt).lista;
   const odc: F.DoOdcinkow = { lista: odLista, skrot: O.skrotOdcinkow(odLista) };
-  // nowa lista odcinków: od razu nowa kolejka; poza tym co 3 godziny, gdy nie ma nic do liczenia
-  if (!q || (q.odH ?? "") !== odc.skrot || (q.ids.length === 0 && !q.zm?.length && Date.now() - Date.parse(q.kiedy) > 3 * 3600e3)) {
-    // co 3 godziny (albo na prośbę strony) sprawdź nowe biegi i te do ponowienia
+  // nowa lista odcinków: od razu nowa kolejka; poza tym co 6 godzin, gdy nie ma nic do liczenia, albo na prośbę strony (puste „kiedy”)
+  if (!q || (q.odH ?? "") !== odc.skrot || (q.ids.length === 0 && (q.kiedy === "" || (!q.zm?.length && Date.now() - Date.parse(q.kiedy) > 6 * 3600e3)))) {
+    // sprawdź nowe biegi i te do ponowienia
     const [biegi, wyniki, zmJest] = await Promise.all([biegiDoFormy(env, dzis), F.czytajWyniki(env), F.czytajZmeczenie(env)]);
     const brak = biegi.filter((x) => !wyniki.has(x.id));
     // długie biegi policzone wcześniej, bez rozpisania na godziny (nowe długie liczą się od razu w całości)
@@ -1024,7 +1034,7 @@ export async function formaKrok(env: Env): Promise<void> {
       const blisko = (x: F.BiegDoLiczenia) => x.la != null && x.lo != null && odc.lista.some((o) => Math.abs(o.start[0] - x.la!) < 0.18 && Math.abs(o.start[1] - x.lo!) < 0.3);
       od = odc.lista.length ? biegi.filter((x) => wyniki.has(x.id) && !uzup.includes(x) && (x.teren || (x.gora ?? 0) >= 100) && blisko(x)).sort((a, c) => c.data.localeCompare(a.data)) : [];
     }
-    q = { ids: [...brak, ...uzup, ...ponow].sort((a, c) => a.data.localeCompare(c.data)), kiedy: new Date().toISOString(), wyniki: Object.fromEntries(wyniki), zm, zmPr: q?.zmPr ?? {}, od, odH: odc.skrot };
+    q = { ids: [...brak, ...uzup, ...ponow].sort((a, c) => a.data.localeCompare(c.data)), kiedy: new Date().toISOString(), wyniki: Object.fromEntries(wyniki), zm, zmPr: q?.zmPr ?? {}, od, odH: odc.skrot, profil: q?.profil };
     await F.zapiszKolejke(env, q);
     return;
   }
@@ -1055,7 +1065,7 @@ export async function formaKrok(env: Env): Promise<void> {
     if (!b) {
       // stałe odcinki w starszych biegach: jedna próba na bieg, najnowsze najpierw
       const c = q.od?.shift();
-      // zapis tylko wtedy, gdy coś się zmieniło: pusta kolejka co 5 minut nie kosztuje żadnego zapisu
+      // zapis tylko wtedy, gdy coś się zmieniło: pusta kolejka nie kosztuje żadnego zapisu
       if (!c) { if (zmiana) await F.zapiszKolejke(env, q); return; }
       const cfgO = await cfgFormy(env, dzis);
       if (!cfgO) return;
@@ -1069,9 +1079,17 @@ export async function formaKrok(env: Env): Promise<void> {
   }
   const cfg = await cfgFormy(env, dzis);
   if (!cfg) return;
-  const profil = ((await garminGet(env, "/userprofile-service/userprofile/settings").catch(() => null)) as J)?.userData;
-  const wzrost = Number(profil?.height) >= 120 && Number(profil?.height) <= 230 ? Number(profil.height) : 175;
-  let masa = Number(profil?.weight) > 1000 ? Number(profil.weight) / 1000 : Number(profil?.weight) || 75;
+  // wzrost i masa z profilu: raz na dobę, zapisywane razem z kolejką (bez dodatkowego zapisu)
+  if (q.profil?.d !== doba) {
+    const profil = ((await garminGet(env, "/userprofile-service/userprofile/settings").catch(() => null)) as J)?.userData;
+    if (profil) q.profil = {
+      d: doba,
+      wzrost: Number(profil.height) >= 120 && Number(profil.height) <= 230 ? Number(profil.height) : 175,
+      masa: Number(profil.weight) > 1000 ? Number(profil.weight) / 1000 : Number(profil.weight) || 75,
+    };
+  }
+  const wzrost = q.profil?.wzrost ?? 175;
+  let masa = q.profil?.masa ?? 75;
   if (u.wagaPokaz) masa = (await wszystkiePomiary(env, plus(b.data, -60), plus(b.data, 14))).sort((p, r) => Math.abs(dniMiedzy(p.data, b!.data)) - Math.abs(dniMiedzy(r.data, b!.data)))[0]?.kg ?? masa;
   const odn = F.trend(new Map(Object.entries(q.wyniki)), false).filter((p) => p.d <= b!.data).pop()?.tr ?? null;
   // jeden zapis kolejki PRZED liczeniem (numer próby), jeden zapis wyniku po: razem 2 zapisy na bieg
@@ -1083,26 +1101,31 @@ export async function formaKrok(env: Env): Promise<void> {
 
 // ---------- VO2max z Garmina: do porównania kierunku z indeksem formy ----------
 
-const VO2_KEY = "forma:vo2garmin";
+const VO2_KEY = "forma:vo2garmin2"; // 2: historia na stałe, dociągane tylko ostatnie 90 dni
 interface PunktVo2 { d: string; v: number }
 
-/** Dzienne VO2max z Garmina (bieganie) z 2 lat. Pamięć podręczna 12 h: 2 zapisy KV na dobę. */
+/** Dzienne VO2max z Garmina (bieganie) z 2 lat. Najwyżej co 12 h: pierwszy raz całość (9 zapytań), potem 1. */
 async function vo2Garmin(env: Env, dzis: string): Promise<PunktVo2[]> {
-  const jest = await env.OAUTH_KV.get<PunktVo2[]>(VO2_KEY, "json");
-  if (jest) return jest;
-  const out = new Map<string, number>();
+  const jest = await env.OAUTH_KV.get<{ kiedy: number; l: PunktVo2[] }>(VO2_KEY, "json");
+  if (jest && Date.now() - jest.kiedy < 12 * 3600e3) return jest.l;
+  // po przerwie dłuższej niż 60 dni ostatnie okno mogłoby nie sięgnąć zapisanej historii: wtedy całość od nowa
+  const stare = jest && Date.now() - jest.kiedy < 60 * 864e5 ? jest.l : null;
+  const out = new Map<string, number>((stare ?? []).map((p) => [p.d, p.v]));
+  let ok = true;
   // okna po 90 dni: Garmin nie zawsze oddaje dłuższy zakres w jednym zapytaniu
-  for (let k = 0; k < Math.ceil(FORMA_DNI / 90); k++) {
+  for (let k = 0; k < (stare ? 1 : Math.ceil(FORMA_DNI / 90)); k++) {
     const do_ = plus(dzis, -90 * k), od = plus(do_, -89);
-    const r = await garminGet(env, `/metrics-service/metrics/maxmet/daily/${od}/${do_}`).catch(() => null);
+    const r = await garminGet(env, `/metrics-service/metrics/maxmet/daily/${od}/${do_}`).catch(() => { ok = false; return null; });
     for (const x of (Array.isArray(r) ? r : []) as J[]) {
       const g = x?.generic ?? x;
       const d = String(g?.calendarDate ?? "").slice(0, 10), v = Number(g?.vo2MaxPreciseValue ?? g?.vo2MaxValue);
       if (/^\d{4}-\d{2}-\d{2}$/.test(d) && v > 20 && v < 95) out.set(d, Math.round(v * 10) / 10);
     }
   }
-  const l = [...out].map(([d, v]) => ({ d, v })).sort((a, b) => a.d.localeCompare(b.d));
-  if (l.length) await env.OAUTH_KV.put(VO2_KEY, JSON.stringify(l), { expirationTtl: 12 * 3600 });
+  const l = [...out].map(([d, v]) => ({ d, v })).filter((p) => p.d >= plus(dzis, -FORMA_DNI)).sort((a, b) => a.d.localeCompare(b.d));
+  if (!ok && stare) return l; // chwilowy błąd: zapisana historia zostaje bez zmian
+  // niepełna historia (błąd któregoś okna) wygasa po 12 h, żeby pobrać ją jeszcze raz w całości
+  if (l.length) await env.OAUTH_KV.put(VO2_KEY, JSON.stringify({ kiedy: Date.now(), l }), ok ? {} : { expirationTtl: 12 * 3600 });
   return l;
 }
 
@@ -1134,8 +1157,9 @@ async function formaStrona(request: Request, env: Env): Promise<Response> {
   const kolejka = await F.czytajKolejke(env);
   const czekaBiegi = biegi.filter((b) => !wyniki.has(b.id) && !po.includes(b.id));
   const czeka = Math.max(czekaBiegi.length, kolejka?.ids.length ?? 0);
-  // nowe biegi, a kolejka pusta: poproś tło o sprawdzenie przy najbliższej minucie
-  if (czekaBiegi.length && kolejka && kolejka.ids.length === 0) await env.OAUTH_KV.delete(F.KOLEJKA_KEY);
+  // nowe biegi, a kolejka pusta: poproś tło o sprawdzenie przy najbliższym kroku. Kolejki nie kasujemy:
+  // zniknęłyby z niej stałe odcinki i cała historia byłaby przeszukiwana od nowa po każdym biegu.
+  if (czekaBiegi.length && kolejka && kolejka.ids.length === 0 && kolejka.kiedy !== "") await F.zapiszKolejke(env, { ...kolejka, kiedy: "" });
   const brakTetna = new URL(request.url).searchParams.get("brak") === "1";
   if (brakTetna) info = "Garmin nie podał tętna maksymalnego albo spoczynkowego, więc nie da się liczyć. Ustaw strefy tętna w Garmin Connect i odśwież stronę.";
   const cfg = await F.czytajCfg(env);
@@ -1211,7 +1235,7 @@ async function formaStrona(request: Request, env: Env): Promise<Response> {
   const kartaVo2 = vo2T.length >= 2 ? `<section class="card"><span class="mono">VO₂max z Garmina · dla porównania</span>${line(vo2T, { aria: "VO2max z Garmina, jeden punkt na tydzień", jedn: "ml/kg/min" })}
   <div class="lista"><div><div class="co"><b>Kierunek w 6 tygodni</b><span>Garmin VO₂max · indeks szosa · indeks teren</span></div><span class="hr">${zmiana6(vo2T)} · ${zmiana6(sz.map((p) => ({ d: p.d, v: p.tr })))} · ${zmiana6(te.map((p) => ({ d: p.d, v: p.tr })))}</span></div></div>
   <p class="sub">Dane: Garmin, ostatnia wartość ${liczba(vo2T[vo2T.length - 1].v)} (${dm(vo2T[vo2T.length - 1].d)}). Garmin liczy własną metodą, więc porównuj kierunek, nie wartości.${sredniaRoz != null ? ` Wyliczenie BIEGapki: indeks na szosie jest średnio ${sredniaRoz >= 0 ? "wyżej" : "niżej"} o ${liczba(Math.abs(sredniaRoz))} pkt.` : ""}</p></section>` : "";
-  const tresc = `${info ? `<p class="note">${esc(info)}</p>` : ""}${czeka && !info ? `<p class="note"><b>Liczę biegi w tle: zostało ${czeka}</b> (jeden co 5 minut, najwyżej ${F.NA_DOBE} na dobę, ok. ${czeka <= F.NA_DOBE ? `${liczba(czeka / 12)} h` : `${Math.ceil(czeka / F.NA_DOBE)} doby`}). Nie musisz trzymać otwartej strony: policzone wyniki zostają zapisane na stałe.</p>` : ""}
+  const tresc = `${info ? `<p class="note">${esc(info)}</p>` : ""}${czeka && !info ? `<p class="note"><b>Liczę biegi w tle: zostało ${czeka}</b> (jeden co 15 minut, najwyżej ${F.NA_DOBE} na dobę, ok. ${czeka <= F.NA_DOBE ? `${liczba(czeka / 4)} h` : `${Math.ceil(czeka / F.NA_DOBE)} doby`}). Nie musisz trzymać otwartej strony: policzone wyniki zostają zapisane na stałe.</p>` : ""}
 ${pytanieBloto}
 <div class="kafle">${karta("Szosa", sz)}${karta("Teren", te)}</div>
 <section class="card"><span class="mono">Trend na szosie</span>${wykres(sz, "Trend indeksu formy na szosie")}</section>
@@ -1241,7 +1265,7 @@ ${kartaZm}
 <p class="sub">Pogoda: Open-Meteo.com (CC BY 4.0). Mapa: © autorzy OpenStreetMap (ODbL).</p>
 </section>`;
   const res = await strona(env, "BIEGapka · forma", glowka, tresc);
-  if (czeka && !info) res.headers.set("Refresh", "300"); // tylko podgląd postępu, liczenie idzie w tle
+  if (czeka && !info) res.headers.set("Refresh", "900"); // tylko podgląd postępu, liczenie idzie w tle
   return res;
 }
 
@@ -1520,8 +1544,8 @@ export async function generujPlanTygodnia(env: Env, wymus = false): Promise<P.Pl
   if (!u.bieg || !env.ANTHROPIC_API_KEY) return null;
   const dzis = dzisW(u.strefa);
   const pon = P.poniedzialek(dzis);
-  let akt: Akt[] = [];
-  try { akt = (await pobierz(env, dzis)).aktywnosci; } catch { /* bez Garmina: plan bez wykonanych treningów */ }
+  let akt: Akt[] = [], pobrane: Awaited<ReturnType<typeof pobierz>> | undefined;
+  try { pobrane = await pobierz(env, dzis); akt = pobrane.aktywnosci; } catch { /* bez Garmina: plan bez wykonanych treningów */ }
   const slad = sladTygodnia(akt, pon, dzis);
   const ist = await P.czytajPlan(env);
   const tenTydzien = ist && ist.tydzien === pon && ist.zrodlo === "claude" ? ist : null;
@@ -1535,13 +1559,16 @@ export async function generujPlanTygodnia(env: Env, wymus = false): Promise<P.Pl
   const aktualizacja = tenTydzien
     ? `\n\nOBECNY PLAN TEGO TYGODNIA:\n${tenTydzien.dni.map((x) => `${x.data}: ${x.nazwa}`).join("\n")}\n\nWYKONANE W TYM TYGODNIU (Garmin):\n${wykonane.join("\n") || "nic"}\n\nTo jest AKTUALIZACJA planu po nowej aktywności. Dni przed ${dzis} przepisz bez zmian.${zrobioneDzis ? ` Dzisiejszy trening (${dzis}) jest już wykonany: przepisz dzisiejszy dzień bez zmian.` : ""} Kolejne dni dopasuj do tego, co faktycznie zostało zrobione: pominięty trening przesuń albo odpuść, dodatkowy wysiłek uwzględnij w regeneracji. Nie zwiększaj obciążenia, żeby nadrobić.`
     : "";
-  const tekst = await zapytajClaudeTekst(env, SYSTEM, `KONTEKST (dane z Garmina i ustawień biegacza):\n${await kontekstTrenera(env, false)}${aktualizacja}\n\n${P.poleceniePlanu(pon)}`, 2500);
+  const tekst = await zapytajClaudeTekst(env, SYSTEM, `KONTEKST (dane z Garmina i ustawień biegacza):\n${await kontekstTrenera(env, false, pobrane)}${aktualizacja}\n\n${P.poleceniePlanu(pon)}`, 2500);
   let plan = tekst ? P.parsujPlan(tekst, pon) : null;
   if (plan && tenTydzien) {
     // Przeszłość się nie zmienia: dni minione (i dzisiejszy, gdy już zrobiony) zostają ze starego planu.
     plan = { ...plan, dni: plan.dni.map((x, i) => (x.data < dzis || (x.data === dzis && zrobioneDzis) ? tenTydzien.dni[i] ?? x : x)) };
   }
-  if (plan) await P.zapiszPlan(env, { ...plan, slad });
+  if (plan) {
+    await P.zapiszPlan(env, { ...plan, slad });
+    await env.OAUTH_KV.delete(POBRANE_KEY); // nowy trening: tarcza pobierze świeże dane przy najbliższym pytaniu
+  }
   await env.OAUTH_KV.delete(P.PLAN_LOCK);
   return plan;
 }
@@ -1584,7 +1611,7 @@ async function apiTarcza(request: Request, env: Env, ctx?: ExecutionContext): Pr
   const kod = (new URL(request.url).searchParams.get("kod") ?? "").toUpperCase();
   if (!ZG.poprawnyKod(kod)) return json({ s: "zly_kod" }, 400);
   if (!(await ZG.sprawdzZegarek(env, kod))) return json({ s: "czeka" });
-  const r = await dane(env);
+  const r = await dane(env, true);
   if (r instanceof Response) return json({ s: r.status >= 300 && r.status < 400 ? "brak_ustawien" : "garmin_blad" });
   const { u, dzis, d, w } = r;
   const dz = (await Z.czytaj(env))[dzis];
@@ -1648,7 +1675,7 @@ async function zapiszZegarek(request: Request, env: Env): Promise<Response> {
 // ---------- trener na żywo (Claude API) ----------
 
 /** Zwięzły kontekst dla trenera: ustawienia, zasady, ostatnie dane z Garmina, waga i wcześniejsze rozmowy. */
-async function kontekstTrenera(env: Env, zPlanem = true): Promise<string> {
+async function kontekstTrenera(env: Env, zPlanem = true, pobrane?: Awaited<ReturnType<typeof pobierz>>): Promise<string> {
   const u = await readSettings(env);
   const dzis = dzisW(u.strefa);
   const l: string[] = [];
@@ -1656,7 +1683,7 @@ async function kontekstTrenera(env: Env, zPlanem = true): Promise<string> {
   l.push(`Limit tętna z ustawień: ${u.limitHr ?? "brak"}. Próg RHR na odpoczynek: ${u.rhrProg ?? "średnia z 14 dni + 5"}.`);
   l.push(`ZASADY BIEGACZA (nadrzędne):\n${u.zasady || "(brak — nie zakładaj niczego o zdrowiu tej osoby)"}`);
   try {
-    const d = await pobierz(env, dzis);
+    const d = pobrane ?? (await pobierz(env, dzis));
     const w = policz(u, dzis, d);
     const chory = D.powodChoroby(await D.czytaj(env), dzis);
     if (chory) w.powody.unshift(chory);
@@ -1704,7 +1731,7 @@ async function kafelTrenera(env: Env): Promise<string> {
   return `<a class="card glowny" href="/trener">
   <div class="naglowek"><span class="mono">3 · Czat z trenerem</span><span class="mono">${czeka ? `${czeka} czeka` : "zapytaj →"}</span></div>
   ${ostatnia ? `<span class="tytul">Ostatnia odpowiedź</span>` : ""}
-  ${ostatnia ? `<span class="sub" style="font-size:14px;color:var(--ink);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden">${esc(ostatnia.odpowiedz)}</span>` : `<span class="disp" style="font-weight:600;font-size:22px;line-height:1.1">Masz pytanie albo uwagę?</span><span class="sub">${env.ANTHROPIC_API_KEY ? "Odpowiedź po kilkunastu sekundach." : "Odpowiedź w ciągu godziny (6:00–22:00)."}</span>`}
+  ${ostatnia ? `<span class="sub" style="font-size:14px;color:var(--ink);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden">${esc(ostatnia.odpowiedz)}</span>` : `<span class="disp" style="font-weight:600;font-size:22px;line-height:1.1">Masz pytanie albo uwagę?</span><span class="sub">${env.ANTHROPIC_API_KEY ? "Odpowiedź po kilkunastu sekundach." : "Trener sprawdza skrzynkę ok. 12:30 i 20:30."}</span>`}
 </a>`;
 }
 
@@ -1726,7 +1753,7 @@ async function trenerStrona(request: Request, env: Env, info = ""): Promise<Resp
   <div style="display:flex;gap:18px"><label style="flex-direction:row;align-items:center;gap:8px"><input type="radio" name="rodzaj" value="pytanie" checked style="width:20px;height:20px;accent-color:var(--green)">Pytanie</label><label style="flex-direction:row;align-items:center;gap:8px"><input type="radio" name="rodzaj" value="uwaga" style="width:20px;height:20px;accent-color:var(--green)">Uwaga (np. ból, samopoczucie)</label></div>
   <textarea name="tresc" rows="5" maxlength="${MAX_DLUGOSC}" required placeholder="Np. Czy w niedzielę mogę zrobić 2 h w terenie po słabej nocy? / Biodro boli 3/10 po zbiegach."></textarea>
   <button type="submit">Wyślij</button>
-  <p class="sub">${env.ANTHROPIC_API_KEY ? "Odpowiedź pojawi się tutaj po kilkunastu sekundach. Gdyby się nie udało, trener odpowie w ciągu godziny (6:00–22:00)." : "Odpowiedź pojawi się tutaj w ciągu godziny (6:00–22:00)."} Uwagi trener uwzględni też w poniedziałkowym planie. W nagłym przypadku zdrowotnym dzwoń pod 112, nie pisz tutaj.</p>
+  <p class="sub">${env.ANTHROPIC_API_KEY ? "Odpowiedź pojawi się tutaj po kilkunastu sekundach. Gdyby się nie udało, trener sprawdzi skrzynkę ok. 12:30 i 20:30." : "Trener sprawdza skrzynkę ok. 12:30 i 20:30."} Uwagi trener uwzględni też w poniedziałkowym planie. W nagłym przypadku zdrowotnym dzwoń pod 112, nie pisz tutaj.</p>
 </form>
 ${watki || '<p class="sub" style="padding:0 4px">Na razie pusto.</p>'}`;
   const res = await strona(env, "BIEGapka · trener", { nad: czeka ? `${czeka} wiadomości czeka na odpowiedź` : "Pytania i uwagi", tytul: "Trener", wstecz: true }, tresc);
@@ -1970,7 +1997,7 @@ export async function webHandler(request: Request, env: Env, ctx?: ExecutionCont
   if (pathname === "/trening/plan" && m === "POST") return ulozPlanTeraz(request, env);
   if (pathname === "/regeneracja" && m === "GET") return regeneracja(env);
   if (pathname === "/dzis" && m === "GET") return dzisStrona(env, ctx);
-  if (pathname === "/trener" && m === "GET") return trenerStrona(request, env, new URL(request.url).searchParams.get("wyslano") ? (env.ANTHROPIC_API_KEY ? "Wysłano. Trener pisze odpowiedź, strona odświeży się sama." : "Wysłano. Trener odpowie w ciągu godziny.") : "");
+  if (pathname === "/trener" && m === "GET") return trenerStrona(request, env, new URL(request.url).searchParams.get("wyslano") ? (env.ANTHROPIC_API_KEY ? "Wysłano. Trener pisze odpowiedź, strona odświeży się sama." : "Wysłano. Trener sprawdza skrzynkę ok. 12:30 i 20:30.") : "");
   if (pathname === "/trener" && m === "POST") return wyslijDoTrenera(request, env, ctx);
   if (pathname === "/treningi" && m === "GET") return treningi(env);
   if (pathname === "/dziennik" && m === "GET") return dziennikStrona(request, env);
