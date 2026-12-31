@@ -18,6 +18,10 @@
 import type { Env } from "./env";
 import { garminBajty, garminGet } from "./garmin";
 import { poChorobie, type Dziennik } from "./dziennik";
+import { znajdzPrzejscia, zapiszPrzejscia, type Odcinek } from "./odcinki";
+
+/** Stałe odcinki do wyszukania w biegu: lista i skrót definicji. */
+export interface DoOdcinkow { lista: Odcinek[]; skrot: string }
 
 /** Zmiana wersji przelicza wszystkie biegi od nowa. */
 const WERSJA = 3;
@@ -529,10 +533,10 @@ async function senIStres(env: Env, data: string): Promise<{ se: number | null; s
   return { se: sek > 0 ? Math.round(sek / 360) / 10 : null, st: stres > 0 ? stres : null };
 }
 
-export interface BiegDoLiczenia { id: string; data: string; teren: boolean; km: number; min?: number }
+export interface BiegDoLiczenia { id: string; data: string; teren: boolean; km: number; min?: number; la?: number; lo?: number; gora?: number }
 
 /** Pobiera plik biegu, liczy i zapisuje. Błąd też jest zapisywany (na dobę), żeby kolejka nie stanęła. */
-export async function przelicz(env: Env, b: BiegDoLiczenia, cfg: Cfg, masa: number, wzrostCm: number, odniesienie: number | null, proba = 1, tylkoZm = false, limit: number | null = null): Promise<Wynik> {
+export async function przelicz(env: Env, b: BiegDoLiczenia, cfg: Cfg, masa: number, wzrostCm: number, odniesienie: number | null, proba = 1, tylkoZm = false, limit: number | null = null, odc: DoOdcinkow | null = null): Promise<Wynik> {
   // Wyniki zapisują się NA STAŁE (bez wygasania): wcześniej wygasały po dobie i wszystko liczyło się od nowa.
   const blad = async (e: string): Promise<Wynik> => {
     const w: Wynik = { d: b.data, tr: b.teren ? 1 : 0, km: b.km, n: 0, x: null, ps: 0, po: 0, gn: 0, m: 0, e, pr: proba };
@@ -542,6 +546,7 @@ export async function przelicz(env: Env, b: BiegDoLiczenia, cfg: Cfg, masa: numb
   // bez znacznika przed obliczeniami: próbę zapisuje kolejka (oszczędność zapisów w darmowym KV)
   try {
     const z = czytajFit(await rozpakujFit(await garminBajty(env, `/download-service/files/activity/${b.id}`)));
+    if (odc?.lista.length) await zapiszPrzejscia(env, odc.skrot, b.id, znajdzPrzejscia(z, odc.lista, b.id, b.data, cfg, limit));
     let laMin = 90, laMax = -90, loMin = 180, loMax = -180, sLa = 0, sLo = 0, ile = 0;
     for (let i = 0; i < z.n; i += 5) {
       const a = z.lat[i], o = z.lon[i];
@@ -567,6 +572,12 @@ export async function przelicz(env: Env, b: BiegDoLiczenia, cfg: Cfg, masa: numb
     if (tylkoZm) throw err;
     return blad(String((err as Error)?.message ?? err).slice(0, 120));
   }
+}
+
+/** Tylko stałe odcinki w starszym biegu: pobranie pliku i wyszukanie przejść (zapis tylko, gdy coś jest). */
+export async function szukajOdcinkow(env: Env, b: BiegDoLiczenia, cfg: Cfg, limit: number | null, odc: DoOdcinkow): Promise<void> {
+  const z = czytajFit(await rozpakujFit(await garminBajty(env, `/download-service/files/activity/${b.id}`)));
+  await zapiszPrzejscia(env, odc.skrot, b.id, znajdzPrzejscia(z, odc.lista, b.id, b.data, cfg, limit));
 }
 
 // ---------- trend ----------
@@ -642,7 +653,7 @@ export function piasekZDanych(wyniki: Map<string, Wynik>): { wsp: number; ile: n
 
 export const KOLEJKA_KEY = "forma:kolejka";
 export const MAX_PROB = 3;
-export interface Kolejka { ids: BiegDoLiczenia[]; kiedy: string; wyniki: Record<string, Wynik>; dzien?: string; ile?: number; zm?: BiegDoLiczenia[]; zmPr?: Record<string, number> }
+export interface Kolejka { ids: BiegDoLiczenia[]; kiedy: string; wyniki: Record<string, Wynik>; dzien?: string; ile?: number; zm?: BiegDoLiczenia[]; zmPr?: Record<string, number>; od?: BiegDoLiczenia[]; odH?: string }
 /** Najwyżej tyle biegów na dobę (ok. 2 zapisy na bieg; darmowy KV: 1000 zapisów na dobę na całe konto). */
 export const NA_DOBE = 100;
 

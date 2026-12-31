@@ -8,6 +8,7 @@ import { czytajSkrzynke, dodajWiadomosc, MAX_DLUGOSC } from "./trener";
 import { dodajReczny, usunReczny, wszystkiePomiary, type Pomiar } from "./waga";
 import { zapytajClaude, zapytajClaudeTekst, SYSTEM } from "./zywo";
 import * as P from "./plan";
+import * as O from "./odcinki";
 import * as Z from "./zdrowko";
 import * as ZG from "./zegarek";
 import { odpowiedz as zapiszOdpowiedz } from "./trener";
@@ -286,6 +287,7 @@ interface Ustawienia {
   cisnienieDni: number[]; // 0 = nd … 6 = sob
   cisnieniePory: "rano" | "wieczor" | "oba";
   formaPokaz: boolean; // własny indeks formy (szosa, teren, podejścia)
+  odcinkiTxt: string; // stałe odcinki: „Nazwa | start | meta” w liniach
 }
 
 const DOMYSLNE: Ustawienia = {
@@ -294,7 +296,7 @@ const DOMYSLNE: Ustawienia = {
   linkStrony: "", linkRegulamin: "", godzinaStartu: "", limitH: null, punktyTxt: "", obowiazkoweTxt: "", zalecaneTxt: "", miejsce: "", zdjecie: "",
   zasady: "", wagaPokaz: false, wagaCel: null,
   zdrowkoPokaz: false, lekiTxt: "", suplementyTxt: "", cisnienieDni: [], cisnieniePory: "oba",
-  formaPokaz: false,
+  formaPokaz: false, odcinkiTxt: "",
 };
 const ZDJECIE_KEY = "biegapka:zdjecie";
 const PROFIL_KEY = "biegapka:profil";
@@ -397,6 +399,7 @@ ${saved ? '<p class="note">Zapisano. <a href="/panel">Przejdź do panelu</a></p>
   </details>
   <details${u.formaPokaz ? " open" : ""}><summary>Indeks formy</summary>
     <label style="flex-direction:row;align-items:center;gap:10px"><input type="checkbox" name="formaPokaz" value="1"${u.formaPokaz ? " checked" : ""}>Włącz indeks formy (szosa, teren i podejścia, liczony z plików biegów)</label>
+    <label>Stałe odcinki: jeden w linii, „Nazwa | start | meta”, punkty jako szerokość, długość geograficzna. Przejście liczy się, gdy bieg minie start i metę w odległości do 30 m. Zmiana listy przelicza historię w tle (do 2 dni).<textarea name="odcinkiTxt" rows="4" maxlength="2000" placeholder="ZAJOB | 54.56154, 18.36763 | 54.56332, 18.36752">${esc(u.odcinkiTxt)}</textarea></label>
     <p class="sub">Do pogody (Open-Meteo) i mapy plaż (OpenStreetMap) wysyłana jest tylko zaokrąglona okolica biegu, bez śladu GPS. Wyniki: <a href="/forma">Forma</a>.</p>
   </details>
   <details${u.zdrowkoPokaz ? " open" : ""}><summary>Zdrówko: suplementy i ciśnienie</summary>
@@ -486,6 +489,7 @@ async function saveSettings(request: Request, env: Env): Promise<Response> {
     wagaPokaz: f.get("wagaPokaz") === "1",
     wagaCel: num(f.get("wagaCel"), 30, 250),
     formaPokaz: f.get("formaPokaz") === "1",
+    odcinkiTxt: text(f.get("odcinkiTxt"), 2000),
     zdrowkoPokaz: f.get("zdrowkoPokaz") === "1",
     suplementyTxt: text(f.get("suplementyTxt"), 1500),
     lekiTxt: text(f.get("lekiTxt"), 1000),
@@ -501,6 +505,7 @@ async function saveSettings(request: Request, env: Env): Promise<Response> {
   if (String(f.get("rhrProg") ?? "").trim() && u.rhrProg == null) braki.push("próg RHR (30–120)");
   if (String(f.get("wagaCel") ?? "").trim() && u.wagaCel == null) braki.push("cel wagi (30–250 kg)");
   for (const b of Z.parseSuplementy(u.suplementyTxt).bledy) braki.push(`suplementy, ${b}`);
+  for (const b of O.parseOdcinki(u.odcinkiTxt).bledy) braki.push(b);
   for (const b of Z.parseLeki(u.lekiTxt).bledy) braki.push(b);
   if ((text(f.get("linkStrony"), 500) && !u.linkStrony) || (text(f.get("linkRegulamin"), 500) && !u.linkRegulamin)) braki.push("linki muszą zaczynać się od https://");
   const zlePunkty = punkty(u.punktyTxt).bledne;
@@ -927,7 +932,7 @@ async function zapiszWage(request: Request, env: Env): Promise<Response> {
 // ---------- indeks formy ----------
 
 const FORMA_DNI = 730, FORMA_SWIEZE = 60;
-const HISTORIA_KEY = "forma:historia2"; // 2: z czasem biegu (odporność na zmęczenie)
+const HISTORIA_KEY = "forma:historia3"; // 3: z czasem, startem i przewyższeniem biegu
 
 /** Biegi z ostatnich 2 lat, które można policzyć: co najmniej 3 km i 20 minut. Starsze niż 60 dni pamiętane przez tydzień. */
 async function biegiDoFormy(env: Env, dzis: string): Promise<F.BiegDoLiczenia[]> {
@@ -952,7 +957,8 @@ async function biegiZGarmina(env: Env, od: string, do_: string): Promise<F.BiegD
     for (const a of l) {
       const typ = a.activityType?.typeKey;
       if (!["running", "trail_running", "track_running"].includes(typ) || !(a.distance >= 3000) || !(a.duration >= 1200) || !/^\d+$/.test(String(a.activityId))) continue;
-      out.push({ id: String(a.activityId), data: String(a.startTimeLocal ?? "").slice(0, 10), teren: typ === "trail_running", km: Math.round(a.distance / 100) / 10, min: Math.round(Number(a.movingDuration ?? a.duration) / 60) || 0 });
+      out.push({ id: String(a.activityId), data: String(a.startTimeLocal ?? "").slice(0, 10), teren: typ === "trail_running", km: Math.round(a.distance / 100) / 10, min: Math.round(Number(a.movingDuration ?? a.duration) / 60) || 0,
+        la: Number(a.startLatitude) || undefined, lo: Number(a.startLongitude) || undefined, gora: Math.round(Number(a.elevationGain) || 0) });
     }
     if (l.length < 100) break;
   }
@@ -997,7 +1003,10 @@ export async function formaKrok(env: Env): Promise<void> {
   if (await F.czyscPorcje(env)) return;
   const dzis = dzisW(u.strefa);
   let q = await F.czytajKolejke(env);
-  if (!q || (q.ids.length === 0 && !q.zm?.length && Date.now() - Date.parse(q.kiedy) > 3 * 3600e3)) {
+  const odLista = O.parseOdcinki(u.odcinkiTxt).lista;
+  const odc: F.DoOdcinkow = { lista: odLista, skrot: O.skrotOdcinkow(odLista) };
+  // nowa lista odcinków: od razu nowa kolejka; poza tym co 3 godziny, gdy nie ma nic do liczenia
+  if (!q || (q.odH ?? "") !== odc.skrot || (q.ids.length === 0 && !q.zm?.length && Date.now() - Date.parse(q.kiedy) > 3 * 3600e3)) {
     // co 3 godziny (albo na prośbę strony) sprawdź nowe biegi i te do ponowienia
     const [biegi, wyniki, zmJest] = await Promise.all([biegiDoFormy(env, dzis), F.czytajWyniki(env), F.czytajZmeczenie(env)]);
     const brak = biegi.filter((x) => !wyniki.has(x.id));
@@ -1008,7 +1017,14 @@ export async function formaKrok(env: Env): Promise<void> {
     const uzup = biegi.filter((x) => { const w = wyniki.get(x.id); return !!w && w.tr === 1 && w.zh === undefined && !w.e && !ponow.includes(x); });
     for (const x of uzup) wyniki.set(x.id, { ...wyniki.get(x.id)!, pr: 0 });
     // od najstarszego: każdy bieg na piasku ma już wtedy poziom odniesienia z szosy
-    q = { ids: [...brak, ...uzup, ...ponow].sort((a, c) => a.data.localeCompare(c.data)), kiedy: new Date().toISOString(), wyniki: Object.fromEntries(wyniki), zm, zmPr: q?.zmPr ?? {} };
+    // stałe odcinki: nowa lista = przeszukanie starszych biegów w terenie lub z podbiegami, do 20 km od odcinków
+    let od = q?.od ?? [];
+    if ((q?.odH ?? "") !== odc.skrot) {
+      if (odc.lista.length || q?.odH) await O.wyczyscPrzejscia(env, odc.skrot);
+      const blisko = (x: F.BiegDoLiczenia) => x.la != null && x.lo != null && odc.lista.some((o) => Math.abs(o.start[0] - x.la!) < 0.18 && Math.abs(o.start[1] - x.lo!) < 0.3);
+      od = odc.lista.length ? biegi.filter((x) => wyniki.has(x.id) && !uzup.includes(x) && (x.teren || (x.gora ?? 0) >= 100) && blisko(x)).sort((a, c) => c.data.localeCompare(a.data)) : [];
+    }
+    q = { ids: [...brak, ...uzup, ...ponow].sort((a, c) => a.data.localeCompare(c.data)), kiedy: new Date().toISOString(), wyniki: Object.fromEntries(wyniki), zm, zmPr: q?.zmPr ?? {}, od, odH: odc.skrot };
     await F.zapiszKolejke(env, q);
     return;
   }
@@ -1036,8 +1052,18 @@ export async function formaKrok(env: Env): Promise<void> {
     q.zmPr ??= {};
     while (q.zm?.length && (zmJest[q.zm[0].id] || (q.zmPr[q.zm[0].id] ?? 0) >= 2)) { q.zm.shift(); zmiana = true; }
     b = q.zm?.[0];
-    // zapis tylko wtedy, gdy coś się zmieniło: pusta kolejka co 5 minut nie kosztuje żadnego zapisu
-    if (!b) { if (zmiana) await F.zapiszKolejke(env, q); return; }
+    if (!b) {
+      // stałe odcinki w starszych biegach: jedna próba na bieg, najnowsze najpierw
+      const c = q.od?.shift();
+      // zapis tylko wtedy, gdy coś się zmieniło: pusta kolejka co 5 minut nie kosztuje żadnego zapisu
+      if (!c) { if (zmiana) await F.zapiszKolejke(env, q); return; }
+      const cfgO = await cfgFormy(env, dzis);
+      if (!cfgO) return;
+      q.ile = (q.ile ?? 0) + 1;
+      await F.zapiszKolejke(env, q);
+      await F.szukajOdcinkow(env, c, cfgO, u.limitHr, odc);
+      return;
+    }
     q.zmPr[b.id] = (q.zmPr[b.id] ?? 0) + 1;
     tylkoZm = true;
   }
@@ -1052,7 +1078,7 @@ export async function formaKrok(env: Env): Promise<void> {
   if (!tylkoZm) q.wyniki[b.id] = { ...(q.wyniki[b.id] ?? { d: b.data, tr: b.teren ? 1 : 0, km: b.km, n: 0, x: null, ps: 0, po: 0, gn: 0, m: 0 }), pr: proba };
   q.ile = (q.ile ?? 0) + 1;
   await F.zapiszKolejke(env, q);
-  await F.przelicz(env, b, cfg, masa, wzrost, odn, proba, tylkoZm, u.limitHr);
+  await F.przelicz(env, b, cfg, masa, wzrost, odn, proba, tylkoZm, u.limitHr, tylkoZm ? null : odc);
 }
 
 // ---------- VO2max z Garmina: do porównania kierunku z indeksem formy ----------
@@ -1150,6 +1176,22 @@ async function formaStrona(request: Request, env: Env): Promise<Response> {
   const kartaZb = `<section class="card"><span class="mono">Zbiegi · metry w dół na godzinę i tętno</span>
   <div class="lista">${[...zbiegi].reverse().slice(0, 10).map((x) => `<div><div class="co"><b>${x.zb != null ? `${x.zb} m/h` : "łagodne zbiegi"}</b><span>${esc(zbOpis(x))}</span></div>${x.zhm != null ? `<span class="hr" style="${lim && x.zhm > lim ? "color:var(--bad)" : ""}">${x.zhm}</span>` : ""}</div>`).join("") || '<p class="sub">Brak zbiegów. Starsze biegi w terenie doliczą się w tle.</p>'}</div>
   <p class="sub">Metry w dół: zbiegi od 10%, ciągły ruch, bez przeliczania na tętno, bo na zbiegu nie mówi ono o wysiłku. Tętno: wszystkie zbiegi od 5%; liczba po prawej to najwyższe tętno na zbiegu${lim ? `, na czerwono powyżej limitu ${lim}` : ""}. Szybki zbieg też podnosi tętno: ${lim ? `limit ${lim} obowiązuje również w dół` : "pilnuj go również w dół"}. Najlepiej porównywać te same zbiegi.</p></section>`;
+  // stałe odcinki
+  const odLista = O.parseOdcinki(u.odcinkiTxt).lista;
+  const odZb = odLista.length ? await O.czytajPrzejscia(env) : { skrot: "", p: {} };
+  const odAktualne = odZb.skrot === O.skrotOdcinkow(odLista);
+  const mmss = (t: number) => `${Math.floor(t / 60)}:${String(Math.round(t % 60)).padStart(2, "0")}`;
+  const odKarty = odLista.map((o) => {
+    const l = odAktualne ? odZb.p[o.nazwa] ?? [] : [];
+    const ost = l[l.length - 1];
+    const podbieg = ost ? ost.g / Math.max(1, ost.km * 1000) >= 0.05 : false, zbieg = ost ? ost.g / Math.max(1, ost.km * 1000) <= -0.05 : false;
+    const naj = podbieg ? l.filter((x) => x.tn != null).sort((a, b) => a.tn! - b.tn!)[0] : [...l].sort((a, b) => a.t - b.t)[0];
+    const wiersze = [...l].reverse().slice(0, 8).map((x) => `<div><div class="co"><b>${dm(x.d)} · ${mmss(x.t)}${x === naj && l.length > 1 ? " · najlepszy" : ""}</b><span>${esc([x.hr != null ? `tętno ${x.hr}, maks. ${x.hm}` : "bez tętna", x.pl ? `${mmss(x.pl)} min ponad ${u.limitHr}` : "", x.tn != null ? `przy ${cfg ? Math.round(cfg.hrSpocz + 0.63 * (cfg.hrMax - cfg.hrSpocz)) : "stałym"} bpm: ${mmss(x.tn)}` : ""].filter(Boolean).join(" · "))}</span></div>${x.hm != null ? `<span class="hr" style="${u.limitHr && x.hm > u.limitHr ? "color:var(--bad)" : ""}">${x.hm}</span>` : ""}</div>`).join("");
+    const opis = ost ? `${podbieg ? "podbieg" : zbieg ? "zbieg" : "odcinek"} · ${liczba(ost.km, 2)} km · ${ost.g > 0 ? "+" : ""}${ost.g} m${podbieg || zbieg ? ` · ${Math.round((100 * Math.abs(ost.g)) / Math.max(1, ost.km * 1000))}%` : ""}` : odAktualne ? "brak przejść w policzonych biegach" : "szukam przejść w starszych biegach";
+    return `<div style="margin-top:10px"><b>${esc(o.nazwa)}</b><span class="sub" style="display:block">${esc(opis)}</span><div class="lista">${wiersze}</div></div>`;
+  }).join("");
+  const kartaOd = odLista.length ? `<section class="card"><span class="mono">Stałe odcinki</span>${odKarty}
+  <p class="sub">Liczba po prawej to najwyższe tętno na odcinku${u.limitHr ? `, na czerwono powyżej ${u.limitHr}` : ""}. Na podbiegu porównuj czas przeliczony na to samo tętno: pokazuje formę, a nie to, jak mocno było danego dnia. Na zbiegu tętno nie mówi o wysiłku, więc liczy się czas i to, czy tętno zostało pod limitem. Odcinki zmienisz w <a href="/ustawienia">Ustawieniach</a>.</p></section>` : "";
   const kartaZm = `<section class="card"><span class="mono">Odporność na zmęczenie · biegi od 2,5 h</span>
   ${zmWykres.length >= 2 ? line(zmWykres, { aria: "Zmiana indeksu po 2 godzinach biegu, w procentach", jedn: "%", prog: -5, progL: "−5%" }) : ""}
   <div class="lista">${zmLista || '<p class="sub">Brak biegów od 2,5 h. Pierwszy długi bieg policzy się sam, w ciągu kilku godzin od zapisu w Garminie.</p>'}</div>
@@ -1180,6 +1222,7 @@ ${kartaVo2}
   <p class="sub">Przeliczone na to samo tętno${cfg ? ` (${Math.round(cfg.hrSpocz + 0.63 * (cfg.hrMax - cfg.hrSpocz))} bpm)` : ""}. Wiarygodne od 20 minut podejścia.${u.limitHr ? ` Nie przyspieszaj dla wyniku: limit ${u.limitHr} obowiązuje zawsze.` : ""}</p>
 </section>
 ${kartaZb}
+${kartaOd}
 ${kartaZm}
 <section class="card"><span class="mono">Co przesuwa Twój indeks</span><div class="lista">${czynniki}</div><p class="sub">Czynnik dostanie przelicznik dopiero, gdy związek będzie wyraźny na Twoich danych. Kawę, leki i chorobę wpiszesz w <a href="/dziennik">Dzienniku</a>.</p></section>
 <section class="card"><div style="display:flex;justify-content:space-between"><span class="mono">Bieg</span><span class="mono">indeks</span></div><div class="lista">${lista || '<p class="sub">Jeszcze nic nie policzono.</p>'}</div></section>

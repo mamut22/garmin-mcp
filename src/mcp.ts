@@ -10,6 +10,7 @@ import { wszystkiePomiary } from "./waga";
 import * as Z from "./zdrowko";
 import { PLAN_KEY } from "./plan";
 import * as F from "./forma";
+import * as O from "./odcinki";
 import * as D from "./dziennik";
 
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD");
@@ -190,7 +191,9 @@ function buildServer(env: Env): McpServer {
       const ust = await env.OAUTH_KV.get<{ formaPokaz?: boolean }>("biegapka:ustawienia", "json");
       const zm = Object.values(await F.czytajZmeczenie(env)).sort((a, b) => a.d.localeCompare(b.d)).slice(-8)
         .map((z) => ({ data: z.d, km: z.km, minut: z.min, teren: !!z.tr, indeksGodzinami: z.x, podejsciaGodzinami: z.g, zmianaPo2hProc: F.odpornosc(z) }));
-      const dane = ust?.formaPokaz ? { ...F.podsumowanieFormy(await F.czytajWyniki(env), await F.czytajCfg(env), await D.czytaj(env)), odpornoscNaZmeczenie: { opis: "Biegi od 2,5 h: indeks i podejścia (m/h) w kolejnych godzinach; zmiana po 2 h względem pierwszych 2 h w %. Bliżej zera = lepiej.", biegi: zm } } : "wyłączony przez biegacza";
+      const odZb = await O.czytajPrzejscia(env);
+      const odcinki = Object.fromEntries(Object.entries(odZb.p).map(([n, l]) => [n, l.slice(-10).map((x) => ({ data: x.d, czasS: x.t, km: x.km, przewyzszenieM: x.g, tetnoSr: x.hr, tetnoMaks: x.hm, sekundPonadLimit: x.pl, czasPrzyTetnieOdniesieniaS: x.tn }))]));
+      const dane = ust?.formaPokaz ? { staleOdcinki: { opis: "Przejścia stałych odcinków (jak segmenty Stravy). Na podbiegach czas przeliczony na tętno odniesienia (63% rezerwy) pokazuje formę.", odcinki }, ...F.podsumowanieFormy(await F.czytajWyniki(env), await F.czytajCfg(env), await D.czytaj(env)), odpornoscNaZmeczenie: { opis: "Biegi od 2,5 h: indeks i podejścia (m/h) w kolejnych godzinach; zmiana po 2 h względem pierwszych 2 h w %. Bliżej zera = lepiej.", biegi: zm } } : "wyłączony przez biegacza";
       return { content: [{ type: "text" as const, text: JSON.stringify(dane, null, 1) }] };
     }) as never,
   );
