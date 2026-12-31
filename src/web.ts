@@ -1004,8 +1004,8 @@ export async function formaKrok(env: Env): Promise<void> {
     // długie biegi policzone wcześniej, bez rozpisania na godziny (nowe długie liczą się od razu w całości)
     const zm = biegi.filter((x) => (x.min ?? 0) >= F.DLUGI_MIN && wyniki.has(x.id) && !zmJest[x.id]).sort((a, c) => a.data.localeCompare(c.data));
     const ponow = biegi.filter((x) => { const w = wyniki.get(x.id); return !!w && F.doPonowienia(w); }).slice(0, 5);
-    // biegi w terenie policzone przed dodaniem zbiegów: jeden raz od nowa (najwyżej 100 na dobę, ok. 2 zapisy na bieg)
-    const uzup = biegi.filter((x) => { const w = wyniki.get(x.id); return !!w && w.tr === 1 && w.zb === undefined && !w.e && !ponow.includes(x); });
+    // biegi w terenie policzone przed dodaniem zbiegów i tętna na zbiegach: jeden raz od nowa (najwyżej 100 na dobę, ok. 2 zapisy na bieg)
+    const uzup = biegi.filter((x) => { const w = wyniki.get(x.id); return !!w && w.tr === 1 && w.zh === undefined && !w.e && !ponow.includes(x); });
     for (const x of uzup) wyniki.set(x.id, { ...wyniki.get(x.id)!, pr: 0 });
     // od najstarszego: każdy bieg na piasku ma już wtedy poziom odniesienia z szosy
     q = { ids: [...brak, ...uzup, ...ponow].sort((a, c) => a.data.localeCompare(c.data)), kiedy: new Date().toISOString(), wyniki: Object.fromEntries(wyniki), zm, zmPr: q?.zmPr ?? {} };
@@ -1052,7 +1052,7 @@ export async function formaKrok(env: Env): Promise<void> {
   if (!tylkoZm) q.wyniki[b.id] = { ...(q.wyniki[b.id] ?? { d: b.data, tr: b.teren ? 1 : 0, km: b.km, n: 0, x: null, ps: 0, po: 0, gn: 0, m: 0 }), pr: proba };
   q.ile = (q.ile ?? 0) + 1;
   await F.zapiszKolejke(env, q);
-  await F.przelicz(env, b, cfg, masa, wzrost, odn, proba, tylkoZm);
+  await F.przelicz(env, b, cfg, masa, wzrost, odn, proba, tylkoZm, u.limitHr);
 }
 
 // ---------- VO2max z Garmina: do porównania kierunku z indeksem formy ----------
@@ -1144,10 +1144,12 @@ async function formaStrona(request: Request, env: Env): Promise<Response> {
   const czasH = (min: number) => `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, "0")} min`;
   const zmWykres = zmL.filter((e) => e.o.x != null).map((e) => ({ d: e.z.d, v: e.o.x }));
   const zmLista = [...zmL].reverse().slice(0, 10).map(({ z, o }) => `<div><div class="co"><b>${z.tr ? "Teren" : "Szosa"} · ${liczba(z.km)} km · ${czasH(z.min)}</b><span>${esc([dm(z.d), z.x.some((v) => v != null) ? `indeks w kolejnych godzinach: ${z.x.map((v) => (v == null ? "—" : liczba(v))).join(" · ")}` : "", z.g.some((v) => v != null) ? `podejścia: ${z.g.map((v) => (v == null ? "—" : v)).join(" · ")} m/h` : "", z.z?.some((v) => v != null) ? `zbiegi: ${z.z.map((v) => (v == null ? "—" : v)).join(" · ")} m/h` : ""].filter(Boolean).join(" · "))}</span></div><span class="hr">${proc(o.x)}${o.g != null ? `<small style="display:block;font-size:12px">podejścia ${proc(o.g)}</small>` : ""}${o.z != null ? `<small style="display:block;font-size:12px">zbiegi ${proc(o.z)}</small>` : ""}</span></div>`).join("");
-  const zbiegi = w.filter((x) => x.zb != null);
-  const kartaZb = `<section class="card"><span class="mono">Zbiegi · metry w dół na godzinę</span>
-  <div class="lista">${[...zbiegi].reverse().slice(0, 10).map((x) => `<div><div class="co"><b>${x.zb} m/h</b><span>${dm(x.d)} · ${liczba((x.zbn ?? 0) / 2, 0)} min pomiaru${(x.zbn ?? 0) < 40 ? " · wstępny, za krótki" : ""}</span></div></div>`).join("") || '<p class="sub">Brak zbiegów o nachyleniu od 10%, trwających razem co najmniej 5 minut. Starsze biegi w terenie doliczą się w tle.</p>'}</div>
-  <p class="sub">Liczony jest ciągły ruch w dół, bez postojów. Bez przeliczania na tętno, bo na zbiegu nie mówi ono o wysiłku. Wynik zależy też od techniki, nawierzchni i odwagi, więc najlepiej porównywać te same zbiegi.</p></section>`;
+  const zbiegi = w.filter((x) => x.zb != null || x.zh != null);
+  const lim = u.limitHr;
+  const zbOpis = (x: F.Wynik) => [dm(x.d), x.zb != null ? `${liczba((x.zbn ?? 0) / 2, 0)} min stromego zbiegu${(x.zbn ?? 0) < 40 ? " (wstępny)" : ""}` : "", x.zh != null ? `tętno ${x.zh}, maks. ${x.zhm}` : "", x.zhl ? `${x.zhl >= 60 ? `${liczba(x.zhl / 60, 1)} min` : `${x.zhl} s`} ponad ${lim}` : ""].filter(Boolean).join(" · ");
+  const kartaZb = `<section class="card"><span class="mono">Zbiegi · metry w dół na godzinę i tętno</span>
+  <div class="lista">${[...zbiegi].reverse().slice(0, 10).map((x) => `<div><div class="co"><b>${x.zb != null ? `${x.zb} m/h` : "łagodne zbiegi"}</b><span>${esc(zbOpis(x))}</span></div>${x.zhm != null ? `<span class="hr" style="${lim && x.zhm > lim ? "color:var(--bad)" : ""}">${x.zhm}</span>` : ""}</div>`).join("") || '<p class="sub">Brak zbiegów. Starsze biegi w terenie doliczą się w tle.</p>'}</div>
+  <p class="sub">Metry w dół: zbiegi od 10%, ciągły ruch, bez przeliczania na tętno, bo na zbiegu nie mówi ono o wysiłku. Tętno: wszystkie zbiegi od 5%; liczba po prawej to najwyższe tętno na zbiegu${lim ? `, na czerwono powyżej limitu ${lim}` : ""}. Szybki zbieg też podnosi tętno: ${lim ? `limit ${lim} obowiązuje również w dół` : "pilnuj go również w dół"}. Najlepiej porównywać te same zbiegi.</p></section>`;
   const kartaZm = `<section class="card"><span class="mono">Odporność na zmęczenie · biegi od 2,5 h</span>
   ${zmWykres.length >= 2 ? line(zmWykres, { aria: "Zmiana indeksu po 2 godzinach biegu, w procentach", jedn: "%", prog: -5, progL: "−5%" }) : ""}
   <div class="lista">${zmLista || '<p class="sub">Brak biegów od 2,5 h. Pierwszy długi bieg policzy się sam, w ciągu kilku godzin od zapisu w Garminie.</p>'}</div>

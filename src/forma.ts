@@ -57,6 +57,9 @@ export interface Wynik {
   gn: number; // podejścia: liczba odcinków 30 s
   zb?: number | null; // zbiegi od 10%: metry w dół na godzinę (bez przeliczania na tętno)
   zbn?: number; // zbiegi: liczba odcinków 30 s
+  zh?: number | null; // tętno na zbiegach od 5% (mediana), bpm
+  zhm?: number | null; // najwyższe tętno na zbiegach, bpm
+  zhl?: number | null; // sekundy na zbiegach powyżej limitu tętna (null = bez limitu)
   dr?: number | null; // zmiana indeksu w drugiej połowie, %
   t?: number | null; // temperatura
   w?: number | null; // wiatr m/s
@@ -204,7 +207,7 @@ export function wspNachylenia(i: number, marsz: boolean): number {
 }
 
 export type Pierscien = [number, number][]; // [lat, lon]
-export interface Dodatki { teren: boolean; masa: number; wzrostCm: number; pogoda: Pogoda | null; plaze: Pierscien[] | null; odniesienie: number | null; pelny?: boolean }
+export interface Dodatki { teren: boolean; masa: number; wzrostCm: number; pogoda: Pogoda | null; plaze: Pierscien[] | null; odniesienie: number | null; pelny?: boolean; limit?: number | null }
 /** Długi bieg godzina po godzinie: indeks i podejścia (null = za mało odcinków w tej godzinie). */
 export interface Godziny { x: (number | null)[]; g: (number | null)[]; z?: (number | null)[] }
 const CZAS_PELNY = 12 * 3600; // odporność na zmęczenie: do 12 h biegu
@@ -305,6 +308,8 @@ export function policzBieg(z: Zapis, cfg: Cfg, o: Dodatki): Omit<Wynik, "d" | "k
   const wyn: { s: number; x: number; ps: number; xs: number }[] = [], gora: number[] = [];
   // odporność na zmęczenie: te same odcinki i przeliczenia, ale bez limitu 2 h, osobno dla każdej godziny
   const hx: number[][] = [], hg: number[][] = [], hz: number[][] = [], dol: number[] = [];
+  // tętno na zbiegach od 5% (szerzej niż metry w dół: szybkie zbiegi bywają też po łagodnym)
+  const hzb: number[] = []; let hzMax = 0, hzPonad = 0;
   const doGodz = (t: number[][], s: number, v: number) => { const k = Math.floor(s / 3600); (t[k] ??= []).push(v); };
   for (let s = 600; s + 30 <= N; s += 30) {
     let sh = 0, sy = 0, sys = 0, sg = 0, sw = 0, svz = 0, sp = 0, vmin = 9, vm30 = 9, zl = 0, gt = 0, mr = 0;
@@ -321,6 +326,10 @@ export function policzBieg(z: Zapis, cfg: Cfg, o: Dodatki): Omit<Wynik, "d" | "k
       if (o.pelny) doGodz(hg, s, gm);
     }
     // zbiegi: nachylenie od -10%, ciągły ruch; bez tętna, bo na zbiegu nie odpowiada wysiłkowi
+    if (s < CZAS_ZAPISU && gt / 30 <= -0.05 && vm30 > 0.8) {
+      hzb.push(hr);
+      for (let i = s; i < s + 30; i++) { if (h[i] > hzMax) hzMax = h[i]; if (o.limit && h[i] > o.limit) hzPonad++; }
+    }
     if (gt / 30 <= -0.1 && vzs <= -0.05 && vm30 > 0.3) {
       const zm = -vzs * 3600;
       if (s < CZAS_ZAPISU) dol.push(zm);
@@ -356,6 +365,9 @@ export function policzBieg(z: Zapis, cfg: Cfg, o: Dodatki): Omit<Wynik, "d" | "k
     dr: uzyte.length >= 40 && a && b ? r1((100 * (b - a)) / a) : null,
     zb: dol.length >= MIN_OKIEN ? Math.round(mediana(dol)!) : null,
     zbn: dol.length,
+    zh: hzb.length >= 4 ? Math.round(mediana(hzb)!) : null,
+    zhm: hzb.length >= 4 ? Math.round(hzMax) : null,
+    zhl: hzb.length >= 4 && o.limit ? hzPonad : null,
     ...(o.pelny ? { godz: {
       z: Array.from({ length: Math.ceil(N / 3600) }, (_, k) => (hz[k]?.length ?? 0) >= MIN_OKIEN ? Math.round(mediana(hz[k])!) : null),
       x: Array.from({ length: Math.ceil(N / 3600) }, (_, k) => (hx[k]?.length ?? 0) >= MIN_OKIEN ? r1(mediana(hx[k])! * kw) : null),
@@ -520,7 +532,7 @@ async function senIStres(env: Env, data: string): Promise<{ se: number | null; s
 export interface BiegDoLiczenia { id: string; data: string; teren: boolean; km: number; min?: number }
 
 /** Pobiera plik biegu, liczy i zapisuje. Błąd też jest zapisywany (na dobę), żeby kolejka nie stanęła. */
-export async function przelicz(env: Env, b: BiegDoLiczenia, cfg: Cfg, masa: number, wzrostCm: number, odniesienie: number | null, proba = 1, tylkoZm = false): Promise<Wynik> {
+export async function przelicz(env: Env, b: BiegDoLiczenia, cfg: Cfg, masa: number, wzrostCm: number, odniesienie: number | null, proba = 1, tylkoZm = false, limit: number | null = null): Promise<Wynik> {
   // Wyniki zapisują się NA STAŁE (bez wygasania): wcześniej wygasały po dobie i wszystko liczyło się od nowa.
   const blad = async (e: string): Promise<Wynik> => {
     const w: Wynik = { d: b.data, tr: b.teren ? 1 : 0, km: b.km, n: 0, x: null, ps: 0, po: 0, gn: 0, m: 0, e, pr: proba };
@@ -542,7 +554,7 @@ export async function przelicz(env: Env, b: BiegDoLiczenia, cfg: Cfg, masa: numb
       ? await Promise.all([pogoda(sLa / ile, sLo / ile, (z.t[0] + z.t[z.n - 1]) / 2), plaze(env, laMin, loMin, laMax, loMax)])
       : [null, null];
     const pelny = (b.min ?? 0) >= DLUGI_MIN;
-    const { godz, ...wynik } = policzBieg(z, cfg, { teren: b.teren, masa, wzrostCm, pogoda: pog, plaze: pl, odniesienie, pelny });
+    const { godz, ...wynik } = policzBieg(z, cfg, { teren: b.teren, masa, wzrostCm, pogoda: pog, plaze: pl, odniesienie, pelny, limit });
     // długi bieg: godzina po godzinie do osobnego klucza (metadane wyniku mają limit 1 KB)
     if (godz) await zapiszZmeczenie(env, b.id, { d: b.data, km: b.km, min: b.min ?? 0, tr: b.teren ? 1 : 0, ...godz });
     if (tylkoZm) return { d: b.data, km: b.km, ...wynik, pr: proba };
@@ -672,7 +684,7 @@ export function podsumowanieFormy(m: Map<string, Wynik>, cfg: Cfg | null, dz: Dz
     trendSzosa: trend(m, false, dz).slice(-12).map((p) => ({ data: p.d, bieg: p.x, trend: p.tr })),
     trendTeren: trend(m, true, dz).slice(-12).map((p) => ({ data: p.d, bieg: p.x, trend: p.tr })),
     podejscia: w.filter((x) => x.g != null).slice(-8).map((x) => ({ data: x.d, metrowWGoreNaGodzine: x.g, minutPomiaru: x.gn / 2, wiarygodne: x.gn >= 40 })),
-    zbiegi: { opis: "Nachylenie od -10%, ciągły ruch, metry w dół na godzinę; bez przeliczania na tętno.", biegi: w.filter((x) => x.zb != null).slice(-8).map((x) => ({ data: x.d, metrowWDolNaGodzine: x.zb, minutPomiaru: (x.zbn ?? 0) / 2, wiarygodne: (x.zbn ?? 0) >= 40 })) },
+    zbiegi: { opis: "Metry w dół na godzinę: nachylenie od -10%, ciągły ruch, bez przeliczania na tętno. Tętno: zbiegi od -5% w biegu (mediana, maksimum, sekundy powyżej limitu tętna).", biegi: w.filter((x) => x.zb != null || x.zh != null).slice(-8).map((x) => ({ data: x.d, metrowWDolNaGodzine: x.zb ?? null, minutPomiaru: (x.zbn ?? 0) / 2, wiarygodne: (x.zbn ?? 0) >= 40, tetnoMediana: x.zh ?? null, tetnoMaks: x.zhm ?? null, sekundPonadLimit: x.zhl ?? null })) },
     przelicznikPiasku: { uzywany: WSP.piasek, zDanych: piasekZDanych(m) },
     czynniki: wplywy(m, dz),
   };
